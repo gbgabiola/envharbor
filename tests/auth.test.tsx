@@ -23,6 +23,20 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe('authentication gate', () => {
+  it('keeps the public sign-in layout visible but disabled while checking the session', () => {
+    mocks.api.mockReturnValue(new Promise(() => {}));
+    render(
+      <AuthGate>
+        <div>Protected vault</div>
+      </AuthGate>,
+    );
+    expect(
+      (screen.getByRole('button', { name: 'Checking your session…' }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+    expect(screen.getByText(/Your projects. Your variables. One vault./)).toBeTruthy();
+    expect(screen.queryByText('Protected vault')).toBeNull();
+  });
   it('renders sign-in for an anonymous session without exposing vault content', async () => {
     mocks.api.mockResolvedValue(null);
     render(
