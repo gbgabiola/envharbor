@@ -25,6 +25,7 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      - run: npm install --global npm@12.2.3
       - run: npm ci
       - run: npm run check
       - run: npx playwright install --with-deps chromium
@@ -65,6 +66,7 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      - run: npm install --global npm@12.2.3
       - run: npm ci && npm run build
       - uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3
         with:

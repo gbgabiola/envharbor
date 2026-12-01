@@ -23,6 +23,7 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      - run: npm install --global npm@12.2.3
       - run: npm ci
       - run: node scripts/check-commit.mjs --event
         if: github.event_name == 'pull_request'
