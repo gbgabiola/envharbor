@@ -1,6 +1,6 @@
-name: CI
+name: 'ci(validation): verify application checks'
 on:
-  pull_request:
+  pull_request_target:
     types: [opened, synchronize, reopened, edited]
   push:
     branches: [main]
@@ -18,6 +18,9 @@ concurrency:
   cancel-in-progress: true
 jobs:
   verify:
+    # PR code runs with read-only permissions, no secrets, no persisted Git credentials,
+    # and no shared caches. Keep deployment and release writes in Release.
+    if: github.event_name != 'pull_request_target' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -29,11 +32,11 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version-file: .nvmrc
-          cache: npm
+          cache: ${{ github.event_name != 'pull_request_target' && 'npm' || '' }}
       - run: npm install --global npm@12.2.3
       - run: npm ci
       - run: node scripts/check-commit.mjs --event
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request_target'
       - run: npm run db:types && git diff --exit-code -- src/lib/database.types.ts
       - run: npm run check
       - run: npx playwright install --with-deps chromium

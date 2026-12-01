@@ -1,4 +1,4 @@
-name: Release
+name: 'ci(release): publish verified releases'
 on:
   push:
     branches: [main]
