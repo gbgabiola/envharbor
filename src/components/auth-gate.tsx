@@ -69,9 +69,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
                 ? 'Unable to reach your vault.'
                 : 'A safe harbor for your secrets.'}
         </h1>
-        {status === 'loading' ? (
-          <p role="status">Checking your session…</p>
-        ) : status === 'mfa' ? (
+        {status === 'mfa' ? (
           <Mfa enrolled={session!.enrolled} onVerified={refresh} />
         ) : status === 'denied' ? (
           <>
@@ -101,6 +99,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
               with your master passphrase.
             </p>
             <Button
+              disabled={status === 'loading'}
               onClick={() =>
                 void api<{ url: string }>('auth/sign-in/social', {
                   provider: 'github',
@@ -113,7 +112,11 @@ export function AuthGate({ children }: { children: ReactNode }) {
               }
             >
               <LogIn size={18} />
-              Continue with GitHub
+              {status === 'loading' ? (
+                <span role="status">Checking your session…</span>
+              ) : (
+                'Continue with GitHub'
+              )}
             </Button>
             <p className="security-caption">
               <ShieldCheck size={16} />
