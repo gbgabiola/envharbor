@@ -9,7 +9,7 @@
       "initial-version": "0.1.0",
       "bump-minor-pre-major": true,
       "pull-request-title-pattern": "chore(release): release v${version}",
-      "pull-request-header": "• Update the application version for the next tested release.",
+      "pull-request-header": "• Update the application version for the next release.",
       "pull-request-footer": ""
     }
   }

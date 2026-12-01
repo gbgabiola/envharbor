@@ -12,7 +12,7 @@ export default tseslint.config(
       'playwright-report/**',
       '.local/**',
       '.tools/**',
-      'src/lib/database.types.ts',
+      '.wrangler/**',
     ],
   },
   js.configs.recommended,

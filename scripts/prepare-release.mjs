@@ -34,7 +34,7 @@ const notes =
   messages
     .filter((s) => /^(feat|fix|perf|refactor)\(/.test(s))
     .map((s) => '• ' + s.replace(/^[^:]+: /, ''))
-    .join('\n') || '• Publish the tested EnvHarbor application and offline backup reader.';
+    .join('\n') || '• Publish the EnvHarbor application and offline backup reader.';
 mkdirSync('.local', { recursive: true });
 writeFileSync('.local/release-notes.txt', notes + '\n');
 git('config', 'user.name', 'github-actions[bot]');

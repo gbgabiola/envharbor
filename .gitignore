@@ -11,11 +11,15 @@ playwright-report/
 test-results/
 *.envharbor
 *.backup.json
-supabase/.temp/
+
 
 *.tsbuildinfo
 
 public/offline-reader.html
 
 # Keep schema migrations even when global rules ignore SQL files.
-!supabase/migrations/*.sql
+!database/migrations/*.sql
+
+.dev.vars
+.dev.vars.*
+.wrangler/
