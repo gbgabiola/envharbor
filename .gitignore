@@ -16,3 +16,6 @@ supabase/.temp/
 *.tsbuildinfo
 
 public/offline-reader.html
+
+# Keep schema migrations even when global rules ignore SQL files.
+!supabase/migrations/*.sql

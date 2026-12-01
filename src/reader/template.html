@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'sha256-__SCRIPT_HASH__'; style-src 'sha256-__STYLE_HASH__'; connect-src 'none'; img-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'"
+    />
+    <title>EnvHarbor · Offline backup reader</title>
+    <style>
+      __STYLE__
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <span class="brand">EnvHarbor <small>OFFLINE READER</small></span
+        ><button id="lock" type="button">Lock reader</button>
+      </header>
+      <h1>Your backup. In your hands.</h1>
+      <p>
+        This standalone reader decrypts your backup on this device. It makes no network requests and
+        stores no decrypted data.
+      </p>
+      <form id="reader-form">
+        <label
+          >Encrypted backup<input
+            id="backup-file"
+            type="file"
+            accept=".envharbor,application/json"
+            required
+        /></label>
+        <label class="check"
+          ><input id="recovery" type="checkbox" />Use a recovery key instead of a passphrase</label
+        >
+        <label
+          >Passphrase or recovery key<input
+            id="credential"
+            type="password"
+            autocomplete="off"
+            required /></label
+        ><button id="reader-submit" type="submit">Unlock backup</button>
+      </form>
+      <p id="reader-error" role="alert"></p>
+      <p id="reader-status" role="status">Locked. Select a backup to read it locally.</p>
+      <div id="reader-output" hidden></div>
+      <footer>
+        Keep this reader with your encrypted backup. Account access and vault decryption are
+        separate.
+      </footer>
+    </main>
+    <script>
+      __SCRIPT__;
+    </script>
+  </body>
+</html>

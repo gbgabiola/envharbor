@@ -4,11 +4,12 @@ A personal environment-variable vault built with React, TypeScript, Tailwind CSS
 
 ## Local setup
 
-Requires Node.js **24.22.3** and npm **11.19.1**.
+Requires Node.js **26.13.1** and npm **12.2.3**.
 
 ```sh
 nvm install
 nvm use
+npm install --global npm@12.2.3
 npm ci
 cp .env.example .env
 ```
