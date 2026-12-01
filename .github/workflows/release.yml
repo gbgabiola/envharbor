@@ -139,7 +139,6 @@ jobs:
       vars.CLOUDFLARE_ACCOUNT_ID != '' && vars.CLOUDFLARE_PAGES_PROJECT != ''
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    environment: production
     permissions:
       contents: read
     env:
