@@ -37,8 +37,8 @@ jobs:
       - run: npm ci
       - run: node scripts/check-commit.mjs --event
         if: github.event_name == 'pull_request_target'
-      - run: npm run db:types --if-present && git diff --exit-code -- src/lib/database.types.ts
       - run: npm run check
+      - run: npm run build:server
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

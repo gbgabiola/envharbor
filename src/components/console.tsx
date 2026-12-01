@@ -31,7 +31,7 @@ import { Backups } from './backups';
 import { vaultMemory } from '../lib/vault-memory';
 import { repository } from '../lib/repository';
 import { encryptVariables } from '../lib/crypto';
-import { demoMode, supabase } from '../lib/supabase';
+import { demoMode, signOut } from '../lib/backend';
 import type { VaultState } from '../lib/models';
 type EntityTable = 'projects' | 'services' | 'environments';
 type EntityDialog = { table: EntityTable; parentId: string; id?: string; name?: string };
@@ -298,7 +298,7 @@ export function Console({
               onClick={() => {
                 vaultMemory.lock();
                 if (demoMode) window.location.reload();
-                else void supabase?.auth.signOut();
+                else void signOut().catch(() => window.location.reload());
               }}
             >
               <LogOut size={17} />

@@ -1,26 +1,37 @@
--- Personal vault. Privileged provisioning is deliberately outside the browser.
 create schema if not exists private;
 revoke all on schema private from public;
-grant usage on schema private to authenticated;
+grant usage on schema private to envharbor_app;
 create table private.owner_allowlist (
-  singleton boolean primary key default true check (singleton),
-  user_id uuid not null unique references auth.users(id) on delete cascade
+ singleton boolean primary key default true check(singleton),
+ github_id text not null unique check(github_id ~ '^[1-9][0-9]+$')
 );
-alter table private.owner_allowlist enable row level security;
-grant select on private.owner_allowlist to authenticated;
-create policy owner_can_check_access on private.owner_allowlist for select to authenticated
-  using (user_id = (select auth.uid()));
-create function public.vault_access() returns boolean language sql stable security invoker
-set search_path = '' as $$
-  select (select auth.jwt()->>'aal') = 'aal2'
-    and exists(select 1 from private.owner_allowlist where user_id = (select auth.uid()));
+create table private.mfa_sessions (
+ session_id text primary key references public.auth_session(id) on delete cascade,
+ verified_at timestamptz not null default now()
+);
+grant select on private.owner_allowlist to envharbor_app;
+grant select, insert, delete on private.mfa_sessions to envharbor_app;
+create function private.actor_id() returns text language sql stable as $$
+ select nullif(current_setting('app.user_id',true),'');
 $$;
-revoke all on function public.vault_access() from public, anon;
-grant execute on function public.vault_access() to authenticated;
-
+revoke all on function private.actor_id() from public;
+grant execute on function private.actor_id() to envharbor_app;
+create function public.vault_access() returns boolean language sql stable security definer set search_path = '' as $$
+ select exists(
+  select 1 from public.auth_session s
+  join public.auth_user u on u.id=s."userId" and u."twoFactorEnabled"=true
+  join private.mfa_sessions m on m.session_id=s.id
+  join public.auth_account a on a."userId"=u.id and a."providerId"='github'
+  join private.owner_allowlist o on o.github_id=a."accountId"
+  where s.id=nullif(current_setting('app.session_id',true),'')
+  and s."userId"=private.actor_id() and s."expiresAt">now()
+ );
+$$;
+revoke all on function public.vault_access() from public;
+grant execute on function public.vault_access() to envharbor_app;
 create table public.vaults (
   id uuid primary key,
-  owner_id uuid not null unique references auth.users(id),
+  owner_id text not null unique references public.auth_user(id),
   profile jsonb not null check (profile->>'id' = id::text and profile->>'formatVersion' = '1'),
   revision integer not null default 0 check (revision >= 0),
   created_at timestamptz not null default now(),
@@ -29,7 +40,7 @@ create table public.vaults (
 );
 create table public.projects (
   id uuid primary key,
-  owner_id uuid not null references auth.users(id),
+  owner_id text not null references public.auth_user(id),
   vault_id uuid not null,
   name text not null check (length(trim(name)) between 1 and 100),
   created_at timestamptz not null default now(),
@@ -38,7 +49,7 @@ create table public.projects (
 );
 create table public.services (
   id uuid primary key,
-  owner_id uuid not null references auth.users(id),
+  owner_id text not null references public.auth_user(id),
   project_id uuid not null,
   name text not null check (length(trim(name)) between 1 and 100),
   created_at timestamptz not null default now(),
@@ -47,7 +58,7 @@ create table public.services (
 );
 create table public.environments (
   id uuid primary key,
-  owner_id uuid not null references auth.users(id),
+  owner_id text not null references public.auth_user(id),
   service_id uuid not null,
   name text not null check (length(trim(name)) between 1 and 100),
   payload jsonb not null check (payload->>'version' = '1' and jsonb_typeof(payload->'data') = 'string' and jsonb_typeof(payload->'iv') = 'string'),
@@ -75,7 +86,7 @@ create trigger environment_revision before update on public.environments for eac
 -- Project insertion and restore take the same lock so an empty-vault restore is race safe.
 create function private.lock_project_vault() returns trigger language plpgsql security invoker set search_path = '' as $$
 begin
-  perform 1 from public.vaults where id = new.vault_id and owner_id = (select auth.uid()) for update;
+  perform 1 from public.vaults where id = new.vault_id and owner_id = (select private.actor_id()) for update;
   return new;
 end;
 $$;
@@ -86,27 +97,27 @@ alter table public.vaults enable row level security;
 alter table public.projects enable row level security;
 alter table public.services enable row level security;
 alter table public.environments enable row level security;
-revoke all on public.vaults, public.projects, public.services, public.environments from anon;
-grant select, insert, update, delete on public.vaults, public.projects, public.services, public.environments to authenticated;
-create policy vault_owner on public.vaults for all to authenticated
-  using (owner_id = (select auth.uid()) and (select public.vault_access()))
-  with check (owner_id = (select auth.uid()) and (select public.vault_access()));
-create policy project_owner on public.projects for all to authenticated
-  using (owner_id = (select auth.uid()) and (select public.vault_access()))
-  with check (owner_id = (select auth.uid()) and (select public.vault_access()));
-create policy service_owner on public.services for all to authenticated
-  using (owner_id = (select auth.uid()) and (select public.vault_access()))
-  with check (owner_id = (select auth.uid()) and (select public.vault_access()));
-create policy environment_owner on public.environments for all to authenticated
-  using (owner_id = (select auth.uid()) and (select public.vault_access()))
-  with check (owner_id = (select auth.uid()) and (select public.vault_access()));
+revoke all on public.vaults, public.projects, public.services, public.environments from public;
+grant select, insert, update, delete on public.vaults, public.projects, public.services, public.environments to envharbor_app;
+create policy vault_owner on public.vaults for all to envharbor_app
+  using (owner_id = (select private.actor_id()) and (select public.vault_access()))
+  with check (owner_id = (select private.actor_id()) and (select public.vault_access()));
+create policy project_owner on public.projects for all to envharbor_app
+  using (owner_id = (select private.actor_id()) and (select public.vault_access()))
+  with check (owner_id = (select private.actor_id()) and (select public.vault_access()));
+create policy service_owner on public.services for all to envharbor_app
+  using (owner_id = (select private.actor_id()) and (select public.vault_access()))
+  with check (owner_id = (select private.actor_id()) and (select public.vault_access()));
+create policy environment_owner on public.environments for all to envharbor_app
+  using (owner_id = (select private.actor_id()) and (select public.vault_access()))
+  with check (owner_id = (select private.actor_id()) and (select public.vault_access()));
 
 -- Receives ciphertext only. Invoker permissions and RLS apply to every inserted row.
 create function public.restore_vault(target_vault uuid, content jsonb) returns void
 language plpgsql security invoker set search_path = '' as $$
 begin
   if not public.vault_access() then raise exception 'Vault access denied'; end if;
-  perform 1 from public.vaults where id = target_vault and owner_id = (select auth.uid()) for update;
+  perform 1 from public.vaults where id = target_vault and owner_id = (select private.actor_id()) for update;
   if not found then raise exception 'Vault access denied'; end if;
   if exists(select 1 from public.projects where vault_id = target_vault) then
     raise exception 'Restore requires an empty vault';
@@ -123,15 +134,15 @@ begin
     raise exception 'Invalid restore vault';
   end if;
   insert into public.projects(id, owner_id, vault_id, name)
-    select (p->>'id')::uuid, (select auth.uid()), target_vault, p->>'name' from jsonb_array_elements(content->'projects') p;
+    select (p->>'id')::uuid, (select private.actor_id()), target_vault, p->>'name' from jsonb_array_elements(content->'projects') p;
   insert into public.services(id, owner_id, project_id, name)
-    select (s->>'id')::uuid, (select auth.uid()), (s->>'project_id')::uuid, s->>'name' from jsonb_array_elements(content->'services') s;
+    select (s->>'id')::uuid, (select private.actor_id()), (s->>'project_id')::uuid, s->>'name' from jsonb_array_elements(content->'services') s;
   insert into public.environments(id, owner_id, service_id, name, payload)
-    select (e->>'id')::uuid, (select auth.uid()), (e->>'service_id')::uuid, e->>'name', e->'payload' from jsonb_array_elements(content->'environments') e;
+    select (e->>'id')::uuid, (select private.actor_id()), (e->>'service_id')::uuid, e->>'name', e->'payload' from jsonb_array_elements(content->'environments') e;
 end;
 $$;
-revoke all on function public.restore_vault(uuid, jsonb) from public, anon;
-grant execute on function public.restore_vault(uuid, jsonb) to authenticated;
+revoke all on function public.restore_vault(uuid, jsonb) from public;
+grant execute on function public.restore_vault(uuid, jsonb) to envharbor_app;
 
 
 -- One SQL snapshot for navigation, ciphertext, and backups; never return decrypted content.
@@ -148,5 +159,5 @@ begin
   );
 end;
 $$;
-revoke all on function public.vault_snapshot() from public, anon;
-grant execute on function public.vault_snapshot() to authenticated;
+revoke all on function public.vault_snapshot() from public;
+grant execute on function public.vault_snapshot() to envharbor_app;
