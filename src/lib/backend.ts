@@ -13,6 +13,7 @@ export async function api<T = unknown>(path: string, body?: unknown): Promise<T>
     method: body === undefined ? 'GET' : 'POST',
     credentials: 'same-origin',
     cache: 'no-store',
+    signal: AbortSignal.timeout(path === 'session' ? 10_000 : 60_000),
     headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });

@@ -39,6 +39,7 @@ export async function handleApi(request: Request, env: ServerEnv, db: SqlClient,
       throw new ApiError(403, 'Untrusted request origin.');
     if (publicAuth.get(path) === request.method) return await auth.handler(request);
     const session = await auth.api.getSession({ headers: request.headers });
+    if (!session && path === '/api/session' && request.method === 'GET') return json(null);
     if (!session) throw new ApiError(401, 'Sign in again.');
     const owner = await isOwner(db, session.user.id);
     if (path === '/api/session' && request.method === 'GET') {

@@ -7,6 +7,15 @@ export const onRequest = async (context: {
   env: ServerEnv;
   waitUntil(promise: Promise<unknown>): void;
 }) => {
+  // A missing session cookie proves only that this request is anonymous; no vault access is granted.
+  if (
+    context.request.method === 'GET' &&
+    new URL(context.request.url).pathname === '/api/session' &&
+    !/(?:^|;\s*)(?:__Secure-)?better-auth\.session_token=/.test(
+      context.request.headers.get('cookie') ?? '',
+    )
+  )
+    return json(null);
   const env = context.env;
   if (
     !env.DATABASE_URL ||
@@ -20,7 +29,11 @@ export const onRequest = async (context: {
       503,
     );
   // Construct and close the WebSocket pool within a single Cloudflare request.
-  const pool = new Pool({ connectionString: env.DATABASE_URL, max: 2 });
+  const pool = new Pool({
+    connectionString: env.DATABASE_URL,
+    max: 2,
+    connectionTimeoutMillis: 8000,
+  });
   pool.on('error', () => {
     // Active query failures reject their promises; idle sockets may close during isolate teardown.
   });
