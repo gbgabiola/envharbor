@@ -1,0 +1,131 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, sans-serif;
+  background: light-dark(#f7faf9, #101917);
+  color: light-dark(#243331, #e0ece7);
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  padding: 2rem 1rem;
+}
+main {
+  max-width: 900px;
+  margin: auto;
+}
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 3rem;
+}
+.brand {
+  font-size: 1.3rem;
+  font-weight: 600;
+  color: light-dark(#0f766e, #4ed0b5);
+}
+small {
+  display: block;
+  font-size: 0.65rem;
+  letter-spacing: 0.12em;
+  margin-top: 0.4rem;
+}
+h1 {
+  font-size: 2rem;
+  letter-spacing: -0.04em;
+}
+p,
+footer {
+  line-height: 1.7;
+  color: light-dark(#5c7368, #9baea5);
+}
+form {
+  display: grid;
+  gap: 1.3rem;
+  max-width: 500px;
+  margin: 2rem 0;
+}
+label {
+  display: grid;
+  gap: 0.6rem;
+  font-size: 0.875rem;
+}
+input {
+  font: inherit;
+  padding: 0.7rem;
+  border: 1px solid light-dark(#ccdcd3, #3e5548);
+  border-radius: 7px;
+  width: 100%;
+  background: light-dark(#fff, #17231f);
+  color: inherit;
+}
+.check {
+  display: flex;
+  align-items: center;
+}
+.check input {
+  width: auto;
+}
+button {
+  font: inherit;
+  font-size: 0.875rem;
+  padding: 0.65rem 0.9rem;
+  border: 1px solid light-dark(#ccdcd3, #3e5548);
+  border-radius: 7px;
+  background: light-dark(#fff, #17231f);
+  color: inherit;
+  cursor: pointer;
+}
+#reader-submit {
+  background: #0f766e;
+  color: #fff;
+  border-color: #0f766e;
+}
+button:disabled {
+  opacity: 0.5;
+}
+input:focus-visible,
+button:focus-visible {
+  outline: 2px solid #199b83;
+  outline-offset: 3px;
+}
+#reader-error {
+  color: light-dark(#a51b30, #ff9ba7);
+}
+section {
+  margin-top: 2rem;
+  border-top: 1px solid light-dark(#ccdcd3, #3e5548);
+  padding-top: 1rem;
+}
+.reader-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto auto;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.8rem 0;
+  border-bottom: 1px solid light-dark(#e2eae7, #2c3d34);
+}
+code,
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+}
+footer {
+  font-size: 0.8rem;
+  margin-top: 3rem;
+}
+@media (max-width: 600px) {
+  .reader-row {
+    grid-template-columns: 1fr auto auto;
+  }
+  .reader-row > code {
+    grid-column: 1/-1;
+  }
+  h1 {
+    font-size: 1.7rem;
+  }
+}
