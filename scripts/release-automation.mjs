@@ -77,7 +77,13 @@ export function validateReleaseDocuments(base, head, title) {
   );
   return version;
 }
-export async function inspectRelease(api, repository, number, expected = {}) {
+export async function inspectRelease(
+  api,
+  repository,
+  number,
+  expected = {},
+  { allowStale = false } = {},
+) {
   requireCondition(
     Number.isSafeInteger(Number(number)) && Number(number) > 0,
     'Invalid PR number.',
@@ -107,12 +113,16 @@ export async function inspectRelease(api, repository, number, expected = {}) {
       'Main changed after validation; retry the Release workflow.',
     );
   const comparison = await api('GET', root + '/compare/' + baseSha + '...' + pr.head.sha);
+  const mergeBase = comparison.merge_base_commit?.sha;
   requireCondition(
-    comparison.behind_by === 0 &&
-      comparison.ahead_by > 0 &&
-      comparison.merge_base_commit?.sha === baseSha,
-    'Release PR must be based on the current main commit.',
+    shaPattern.test(mergeBase ?? '') &&
+      Number.isSafeInteger(comparison.behind_by) &&
+      comparison.behind_by >= 0 &&
+      comparison.ahead_by > 0,
+    'Invalid release comparison.',
   );
+  const stale = comparison.behind_by > 0 || mergeBase !== baseSha;
+  requireCondition(allowStale || !stale, 'Release PR must be based on the current main commit.');
   requireCondition(pr.changed_files === allowedFiles.length, 'Unexpected files in release PR.');
   const files = await api('GET', root + '/pulls/' + number + '/files?per_page=100');
   requireCondition(
@@ -135,19 +145,21 @@ export async function inspectRelease(api, repository, number, expected = {}) {
         }),
       ),
     );
-  const [base, head] = await Promise.all([documents(baseSha), documents(pr.head.sha)]);
+  const [base, head] = await Promise.all([documents(mergeBase), documents(pr.head.sha)]);
   const version = validateReleaseDocuments(base, head, pr.title);
   return {
     number: Number(number),
     head: pr.head.sha,
     base: baseSha,
+    stale,
     version,
     branch: pr.head.ref,
     title: pr.title,
     body: pr.body,
   };
 }
-export async function selectRelease(api, repository, expected = {}) {
+const pause = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+export async function selectRelease(api, repository, expected = {}, wait = pause) {
   const pulls = await api(
     'GET',
     '/repos/' + repository + '/pulls?state=open&base=main&per_page=100',
@@ -155,7 +167,21 @@ export async function selectRelease(api, repository, expected = {}) {
   const candidates = pulls.filter((pr) => isTrustedReleasePullRequest(pr, repository));
   requireCondition(candidates.length <= 1, 'Multiple release PRs require review.');
   if (!candidates.length) return null;
-  return inspectRelease(api, repository, candidates[0].number, expected);
+  const number = candidates[0].number;
+  // Check the bot's version-only delta against its original merge base before
+  // allowing GitHub to bring trusted main changes into the branch.
+  const candidate = await inspectRelease(api, repository, number, expected, { allowStale: true });
+  if (!candidate.stale) return candidate;
+  await api('PUT', '/repos/' + repository + '/pulls/' + number + '/update-branch', {
+    expected_head_sha: candidate.head,
+  });
+  // The update endpoint is asynchronous. Only hand a fresh, revalidated head to CI.
+  for (let attempt = 0; attempt < 10; attempt++) {
+    await wait(2000);
+    const refreshed = await inspectRelease(api, repository, number, expected, { allowStale: true });
+    if (!refreshed.stale) return refreshed;
+  }
+  throw new Error('Release branch update did not complete; retry the Release workflow.');
 }
 export async function mergeRelease(api, repository, number, expected) {
   requireCondition(

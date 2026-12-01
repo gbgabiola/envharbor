@@ -328,3 +328,141 @@ describe('guarded squash merge and cleanup', () => {
     expect(writeCalls(api).some(([method]) => method === 'DELETE')).toBe(false);
   });
 });
+
+function staleReleaseApi({
+  pendingPolls = 0,
+  complete = true,
+  mutateOld,
+  mutateFresh,
+  moveMain = false,
+  conflict = false,
+} = {}) {
+  const fixture = fixtures();
+  const ancestor = 'e'.repeat(40),
+    updatedHead = 'f'.repeat(40);
+  const oldBase = structuredClone(fixture.base),
+    oldHead = structuredClone(fixture.head);
+  // Main may legitimately update dependencies while the version-only PR is left alone.
+  fixture.base['package.json'].dependencies.example = '2.0.0';
+  fixture.base['package-lock.json'].packages[''].dependencies.example = '2.0.0';
+  fixture.base['package-lock.json'].packages['node_modules/example'].version = '2.0.0';
+  const freshHead = structuredClone(fixture.base);
+  freshHead['package.json'].version = '0.1.0';
+  freshHead['package-lock.json'].version = '0.1.0';
+  freshHead['package-lock.json'].packages[''].version = '0.1.0';
+  freshHead['.release-please-manifest.json']['.'] = '0.1.0';
+  mutateOld?.(oldHead);
+  mutateFresh?.(freshHead);
+  let requested = false,
+    polls = 0;
+  const api = fakeApi(fixture, {
+    respond: async (method, path, body) => {
+      if (method === 'PUT' && path.endsWith('/update-branch')) {
+        expect(body).toEqual({ expected_head_sha: headSha });
+        if (conflict) {
+          const error = new Error('Head changed');
+          error.status = 422;
+          throw error;
+        }
+        requested = true;
+        return { message: 'Updating pull request branch.' };
+      }
+      if (method === 'GET' && path.endsWith('/pulls/2')) {
+        if (requested && complete && ++polls > pendingPolls) fixture.pr.head.sha = updatedHead;
+        return fixture.pr;
+      }
+      if (path.endsWith('/git/ref/heads/main') && requested && moveMain)
+        return { object: { sha: '9'.repeat(40) } };
+      if (path.includes('/compare/'))
+        return fixture.pr.head.sha === updatedHead
+          ? { behind_by: 0, ahead_by: 2, merge_base_commit: { sha: baseSha } }
+          : { behind_by: 1, ahead_by: 1, merge_base_commit: { sha: ancestor } };
+      if (path.includes('/contents/')) {
+        const [file, ref] = path.split('/contents/')[1].split('?ref=');
+        const documents = {
+          [ancestor]: oldBase,
+          [headSha]: oldHead,
+          [baseSha]: fixture.base,
+          [updatedHead]: freshHead,
+        };
+        const content = JSON.stringify(documents[ref][file]);
+        return {
+          type: 'file',
+          encoding: 'base64',
+          size: content.length,
+          content: Buffer.from(content).toString('base64'),
+        };
+      }
+    },
+  });
+  return { api, updatedHead };
+}
+describe('refreshing stale release branches before CI', () => {
+  it('validates the original version-only delta, updates the branch, and selects the fresh head', async () => {
+    const { api, updatedHead } = staleReleaseApi({ pendingPolls: 1 });
+    const wait = vi.fn(async () => {});
+    expect(await selectRelease(api, repository, { base: baseSha }, wait)).toMatchObject({
+      number: 2,
+      head: updatedHead,
+      base: baseSha,
+      version: '0.1.0',
+      stale: false,
+    });
+    expect(wait).toHaveBeenCalledTimes(2);
+    expect(writeCalls(api)).toEqual([
+      ['PUT', '/repos/' + repository + '/pulls/2/update-branch', { expected_head_sha: headSha }],
+    ]);
+  });
+  it('rejects unsafe changes before requesting a branch update', async () => {
+    const { api } = staleReleaseApi({
+      mutateOld: (head) => {
+        head['package.json'].scripts.test = 'unsafe';
+      },
+    });
+    await expect(selectRelease(api, repository, {}, async () => {})).rejects.toThrow(
+      'version fields only',
+    );
+    expect(writeCalls(api)).toHaveLength(0);
+  });
+  it('revalidates updated content before allowing CI to proceed', async () => {
+    const { api } = staleReleaseApi({
+      mutateFresh: (head) => {
+        head['package.json'].scripts.test = 'unsafe';
+      },
+    });
+    await expect(selectRelease(api, repository, {}, async () => {})).rejects.toThrow(
+      'version fields only',
+    );
+    expect(writeCalls(api)).toHaveLength(1);
+  });
+  it('stops if the asynchronous update never becomes current', async () => {
+    const { api } = staleReleaseApi({ complete: false });
+    const wait = vi.fn(async () => {});
+    await expect(selectRelease(api, repository, {}, wait)).rejects.toThrow(
+      'update did not complete',
+    );
+    expect(wait).toHaveBeenCalledTimes(10);
+    expect(writeCalls(api)).toHaveLength(1);
+  });
+  it('stops if main advances during the refresh', async () => {
+    const { api } = staleReleaseApi({ moveMain: true });
+    await expect(selectRelease(api, repository, { base: baseSha }, async () => {})).rejects.toThrow(
+      'Main changed',
+    );
+    expect(writeCalls(api)).toHaveLength(1);
+  });
+  it('uses the expected head guard instead of overwriting concurrent branch updates', async () => {
+    const { api } = staleReleaseApi({ conflict: true });
+    await expect(selectRelease(api, repository, {}, async () => {})).rejects.toThrow(
+      'Head changed',
+    );
+    expect(writeCalls(api)).toHaveLength(1);
+  });
+  it('never refreshes a stale branch after CI has already validated a head', async () => {
+    const { api } = staleReleaseApi();
+    await expect(
+      mergeRelease(api, repository, 2, { head: headSha, base: baseSha }),
+    ).rejects.toThrow('current main');
+    expect(writeCalls(api)).toHaveLength(0);
+  });
+});
