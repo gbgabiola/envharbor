@@ -1,79 +1,23 @@
-import { lazy, Suspense, useCallback, useEffect } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Anchor, LockKeyhole } from 'lucide-react';
+import { lazy, Suspense } from 'react';
 import { ThemeProvider } from './components/theme-provider';
 import { AuthGate } from './components/auth-gate';
-import { VaultAccess } from './components/vault-access';
-const Console = lazy(() =>
-  import('./components/console').then((module) => ({ default: module.Console })),
+const VaultApplication = lazy(() =>
+  import('./components/vault-application').then((module) => ({ default: module.VaultApplication })),
 );
-import { Button } from './components/ui/button';
-import { useAutoLock } from './hooks/use-auto-lock';
-import { useVaultMemory, vaultMemory } from './lib/vault-memory';
-import { repository } from './lib/repository';
 export function App() {
   return (
     <ThemeProvider>
       <AuthGate>
-        <VaultApplication />
+        <Suspense
+          fallback={
+            <div className="loading-page" role="status">
+              Opening your harbor…
+            </div>
+          }
+        >
+          <VaultApplication />
+        </Suspense>
       </AuthGate>
     </ThemeProvider>
-  );
-}
-function VaultApplication() {
-  useAutoLock();
-  const { epoch } = useVaultMemory();
-  const queryClient = useQueryClient();
-  useEffect(() => {
-    let previous = vaultMemory.get().epoch;
-    return vaultMemory.subscribe(() => {
-      if (vaultMemory.get().epoch !== previous) {
-        previous = vaultMemory.get().epoch;
-        void queryClient.cancelQueries();
-        queryClient.clear();
-      }
-    });
-  }, [queryClient]);
-  return <VaultSession key={epoch} epoch={epoch} />;
-}
-function VaultSession({ epoch }: { epoch: number }) {
-  const { key } = useVaultMemory();
-  const query = useQuery({ queryKey: ['vault', epoch], queryFn: () => repository.load() });
-  const refetch = query.refetch;
-  const reload = useCallback(async () => {
-    const result = await refetch();
-    if (result.error) throw result.error;
-  }, [refetch]);
-  if (query.isPending)
-    return (
-      <div className="loading-page" role="status">
-        <Anchor size={30} />
-        <p>Opening your harbor…</p>
-      </div>
-    );
-  if (query.isError)
-    return (
-      <div className="loading-page">
-        <LockKeyhole size={30} />
-        <h1>Your vault is temporarily unavailable.</h1>
-        <p className="muted">
-          Your data remains encrypted. Check your connection or use a downloaded backup.
-        </p>
-        <Button onClick={() => void query.refetch()}>Retry connection</Button>
-        <a href="/offline-reader.html">Open offline backup reader</a>
-      </div>
-    );
-  if (!key || !query.data.profile)
-    return <VaultAccess state={query.data} reload={reload} epoch={epoch} />;
-  return (
-    <Suspense
-      fallback={
-        <div className="loading-page" role="status">
-          Opening console…
-        </div>
-      }
-    >
-      <Console state={query.data} vaultKey={key} epoch={epoch} reload={reload} />
-    </Suspense>
   );
 }

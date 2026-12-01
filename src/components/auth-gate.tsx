@@ -17,7 +17,13 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const refresh = useCallback(async () => {
     try {
-      const current = await api<Session>('session');
+      const current = await api<Session | null>('session');
+      if (!current) {
+        vaultMemory.lock(false);
+        setSession(null);
+        setStatus('signin');
+        return;
+      }
       setSession(current);
       const next = !current.owner ? 'denied' : !current.verified ? 'mfa' : 'ready';
       if (next !== 'ready') vaultMemory.lock(false);

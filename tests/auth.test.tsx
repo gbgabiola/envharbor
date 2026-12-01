@@ -23,6 +23,16 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe('authentication gate', () => {
+  it('renders sign-in for an anonymous session without exposing vault content', async () => {
+    mocks.api.mockResolvedValue(null);
+    render(
+      <AuthGate>
+        <div>Protected vault</div>
+      </AuthGate>,
+    );
+    await screen.findByRole('button', { name: 'Continue with GitHub' });
+    expect(screen.queryByText('Protected vault')).toBeNull();
+  });
   it('renders vault content only after server owner and MFA checks', async () => {
     render(
       <AuthGate>
