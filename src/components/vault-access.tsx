@@ -6,7 +6,7 @@ import { createVault, recoverVault, unlockVault } from '../lib/crypto';
 import { createBackup } from '../lib/backup';
 import { repository } from '../lib/repository';
 import { downloadFile } from '../lib/utils';
-import { demoMode } from '../lib/supabase';
+import { demoMode } from '../lib/backend';
 import { vaultMemory } from '../lib/vault-memory';
 import { Button } from './ui/button';
 

@@ -1,56 +1,48 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Anchor, LogIn, ShieldCheck, RefreshCw } from 'lucide-react';
-import { supabase, demoMode } from '../lib/supabase';
+import { api, BackendError, demoMode, signOut } from '../lib/backend';
 import { vaultMemory } from '../lib/vault-memory';
 import { Button } from './ui/button';
 
+interface Session {
+  userId: string;
+  owner: boolean;
+  enrolled: boolean;
+  verified: boolean;
+}
 export function AuthGate({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<'loading' | 'signin' | 'mfa' | 'denied' | 'ready' | 'error'>(
     demoMode ? 'ready' : 'loading',
   );
-  const [userId, setUserId] = useState('');
+  const [session, setSession] = useState<Session | null>(null);
   const refresh = useCallback(async () => {
-    if (!supabase) {
-      setStatus('signin');
-      return;
-    }
     try {
-      const session = await supabase.auth.getSession();
-      if (session.error) throw session.error;
-      if (!session.data.session) {
-        vaultMemory.lock(false);
-        setStatus('signin');
-        return;
-      }
-      setUserId(session.data.session.user.id);
-      const assurance = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-      if (assurance.error) throw assurance.error;
-      if (assurance.data.currentLevel !== 'aal2' || assurance.data.nextLevel !== 'aal2') {
-        vaultMemory.lock(false);
-        setStatus('mfa');
-        return;
-      }
-      const access = await supabase.rpc('vault_access');
-      if (access.error) throw access.error;
-      if (!access.data) vaultMemory.lock(false);
-      setStatus(access.data ? 'ready' : 'denied');
-    } catch {
+      const current = await api<Session>('session');
+      setSession(current);
+      const next = !current.owner ? 'denied' : !current.verified ? 'mfa' : 'ready';
+      if (next !== 'ready') vaultMemory.lock(false);
+      setStatus(next);
+    } catch (error) {
       vaultMemory.lock(false);
-      setStatus('error');
+      setSession(null);
+      setStatus(error instanceof BackendError && error.status === 401 ? 'signin' : 'error');
     }
   }, []);
   useEffect(() => {
     if (demoMode) return;
-    let alive = true;
     void refresh();
-    const subscription = supabase?.auth.onAuthStateChange(() => {
-      setTimeout(() => {
-        if (alive) void refresh();
-      }, 0);
-    });
+    const update = () => void refresh();
+    const channel = new BroadcastChannel('envharbor-auth');
+    channel.onmessage = () => {
+      vaultMemory.lock(false);
+      void refresh();
+    };
+    window.addEventListener('envharbor:auth', update);
+    window.addEventListener('focus', update);
     return () => {
-      alive = false;
-      subscription?.data.subscription.unsubscribe();
+      channel.close();
+      window.removeEventListener('envharbor:auth', update);
+      window.removeEventListener('focus', update);
     };
   }, [refresh]);
   if (status === 'ready') return children;
@@ -74,26 +66,22 @@ export function AuthGate({ children }: { children: ReactNode }) {
         {status === 'loading' ? (
           <p role="status">Checking your session…</p>
         ) : status === 'mfa' ? (
-          <Mfa onVerified={refresh} />
+          <Mfa enrolled={session!.enrolled} onVerified={refresh} />
         ) : status === 'denied' ? (
           <>
-            <p className="muted">
-              This account has not been provisioned as the vault owner. An administrator must add
-              your Supabase user ID to the owner allowlist.
-            </p>
-            <label>
-              Your user ID
-              <input readOnly value={userId} />
-            </label>
-            <Button variant="outline" onClick={() => void supabase?.auth.signOut()}>
+            <p className="muted">This GitHub account is not provisioned as the vault owner.</p>
+            <Button
+              variant="outline"
+              onClick={() => void signOut().catch(() => setStatus('error'))}
+            >
               Sign out
             </Button>
           </>
         ) : status === 'error' ? (
           <>
             <p className="muted">
-              Your data remains encrypted. Retry when the connection is available, or use the
-              offline backup reader.
+              Check the backend connection and setup. Your data remains encrypted; you can open your
+              downloaded backups with the offline reader.
             </p>
             <Button onClick={() => void refresh()}>
               <RefreshCw size={16} />
@@ -106,32 +94,21 @@ export function AuthGate({ children }: { children: ReactNode }) {
               Your projects. Your variables. One vault. Sign in, verify your identity, and unlock
               with your master passphrase.
             </p>
-            {supabase ? (
-              <Button
-                onClick={() => {
-                  void supabase!.auth
-                    .signInWithOAuth({
-                      provider: 'github',
-                      options: { redirectTo: window.location.origin },
-                    })
-                    .then((result) => {
-                      if (result.error) setStatus('error');
-                    })
-                    .catch(() => setStatus('error'));
-                }}
-              >
-                <LogIn size={18} />
-                Continue with GitHub
-              </Button>
-            ) : (
-              <div className="notice">
-                <strong>Connect Supabase to get started</strong>
-                <p>
-                  Configure the project URL and publishable key using the setup guide. Access stays
-                  disabled until the backend is connected.
-                </p>
-              </div>
-            )}
+            <Button
+              onClick={() =>
+                void api<{ url: string }>('auth/sign-in/social', {
+                  provider: 'github',
+                  callbackURL: window.location.origin,
+                })
+                  .then((result) => {
+                    window.location.assign(result.url);
+                  })
+                  .catch(() => setStatus('error'))
+              }
+            >
+              <LogIn size={18} />
+              Continue with GitHub
+            </Button>
             <p className="security-caption">
               <ShieldCheck size={16} />
               Encrypted in your browser. Unlocked only by you.
@@ -146,57 +123,24 @@ export function AuthGate({ children }: { children: ReactNode }) {
     </main>
   );
 }
-function Mfa({ onVerified }: { onVerified: () => Promise<void> }) {
-  const [factors, setFactors] = useState<{ id: string; friendly_name?: string }[]>([]);
-  const [factorId, setFactorId] = useState('');
-  const [qr, setQr] = useState('');
-  const [secret, setSecret] = useState('');
+function Mfa({ enrolled, onVerified }: { enrolled: boolean; onVerified: () => Promise<void> }) {
+  const [uri, setUri] = useState('');
+  const [backupCodes, setBackupCodes] = useState<string[]>([]);
+  const [saved, setSaved] = useState(false);
+  const [recover, setRecover] = useState(false);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [loaded, setLoaded] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    void supabase!.auth.mfa
-      .listFactors()
-      .then((result) => {
-        if (!alive) return;
-        if (result.error) setError('Unable to load authentication factors.');
-        else {
-          setFactors(result.data.totp);
-          setFactorId(result.data.totp[0]?.id ?? '');
-        }
-        setLoaded(true);
-      })
-      .catch(() => {
-        if (alive) setError('Unable to load authentication factors.');
-      });
-    return () => {
-      alive = false;
-    };
-  }, []);
+  const [qr, setQr] = useState('');
   async function enroll() {
     setBusy(true);
     setError('');
     try {
-      // Remove abandoned unverified enrollments before starting a fresh one.
-      const result = await supabase!.auth.mfa.listFactors();
-      if (result.error) throw result.error;
-      for (const factor of result.data.all.filter(
-        (f) => f.status === 'unverified' && f.factor_type === 'totp',
-      )) {
-        const removed = await supabase!.auth.mfa.unenroll({ factorId: factor.id });
-        if (removed.error) throw removed.error;
-      }
-      const next = await supabase!.auth.mfa.enroll({
-        factorType: 'totp',
-        issuer: 'EnvHarbor',
-        friendlyName: 'EnvHarbor authenticator',
-      });
-      if (next.error) throw next.error;
-      setFactorId(next.data.id);
-      setQr(next.data.totp.qr_code);
-      setSecret(next.data.totp.secret);
+      const result = await api<{ totpURI: string; backupCodes: string[] }>('mfa/enroll', {});
+      setUri(result.totpURI);
+      setBackupCodes(result.backupCodes);
+      const { toDataURL } = await import('qrcode');
+      setQr(await toDataURL(result.totpURI));
     } catch {
       setError('Unable to enroll. Check your connection and retry.');
     } finally {
@@ -209,70 +153,77 @@ function Mfa({ onVerified }: { onVerified: () => Promise<void> }) {
         event.preventDefault();
         setBusy(true);
         setError('');
-        void (async () => {
-          try {
-            const result = await supabase!.auth.mfa.challengeAndVerify({ factorId, code });
-            if (result.error) throw result.error;
+        void api(recover ? 'mfa/recover' : 'mfa/verify', { code })
+          .then(async () => {
             setCode('');
-            setSecret('');
+            setUri('');
             setQr('');
+            setBackupCodes([]);
             await onVerified();
-          } catch {
+          })
+          .catch(() => {
             setCode('');
-            setError('Verification failed. Use a fresh six-digit code and retry.');
-          } finally {
-            setBusy(false);
-          }
-        })();
+            setError('Verification failed. Use a fresh code and retry.');
+          })
+          .finally(() => setBusy(false));
       }}
     >
       <p className="muted">
-        Use an authenticator app to verify your identity. MFA is required for every vault session.
+        Verify with your authenticator after each GitHub sign-in. Account recovery codes are
+        separate from your encrypted vault recovery key.
       </p>
-      {!loaded ? (
-        <p role="status">Loading factors…</p>
-      ) : !factorId ? (
+      {!enrolled && !uri ? (
         <Button type="button" disabled={busy} onClick={() => void enroll()}>
           Set up authenticator
         </Button>
       ) : (
         <>
-          {factors.length > 1 && (
-            <label>
-              Authenticator
-              <select value={factorId} onChange={(e) => setFactorId(e.target.value)}>
-                {factors.map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {f.friendly_name ?? 'Authenticator'}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          {qr && (
+          {uri && (
             <>
-              <img className="mfa-qr" src={qr} alt="Scan with your authenticator app" />
+              {qr && <img className="mfa-qr" src={qr} alt="Scan with your authenticator app" />}
               <label>
                 Manual setup key
-                <input readOnly value={secret} />
+                <input readOnly value={new URL(uri).searchParams.get('secret') ?? ''} />
+              </label>
+              <label>
+                Account recovery codes
+                <textarea readOnly value={backupCodes.join('\n')} />
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={saved}
+                  onChange={(event) => setSaved(event.target.checked)}
+                />
+                I saved my account recovery codes outside EnvHarbor.
               </label>
             </>
           )}
           <label>
-            Authentication code
+            {recover ? 'Account recovery code' : 'Authentication code'}
             <input
-              inputMode="numeric"
               autoComplete="one-time-code"
-              pattern="[0-9]{6}"
-              maxLength={6}
+              inputMode={recover ? 'text' : 'numeric'}
               value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+              onChange={(event) => setCode(event.target.value)}
               required
             />
           </label>
-          <Button disabled={busy || code.length !== 6}>
+          <Button disabled={busy || !code || Boolean(uri && !saved)}>
             {busy ? 'Verifying…' : 'Verify and continue'}
           </Button>
+          {enrolled && (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setRecover(!recover);
+                setCode('');
+              }}
+            >
+              {recover ? 'Use authenticator' : 'Use an account recovery code'}
+            </Button>
+          )}
         </>
       )}
       {error && (
@@ -280,7 +231,11 @@ function Mfa({ onVerified }: { onVerified: () => Promise<void> }) {
           {error}
         </p>
       )}
-      <Button type="button" variant="ghost" onClick={() => void supabase!.auth.signOut()}>
+      <Button
+        type="button"
+        variant="ghost"
+        onClick={() => void signOut().catch(() => setError('Unable to sign out. Retry.'))}
+      >
         Sign out
       </Button>
     </form>

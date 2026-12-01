@@ -1,6 +1,6 @@
 import { createVault, encryptVariables } from './crypto';
 import { repository } from './repository';
-import { demoMode } from './supabase';
+import { demoMode } from './backend';
 let seeding: Promise<void> | undefined;
 export function seedDemo() {
   if (!demoMode) return Promise.resolve();

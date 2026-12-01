@@ -11,9 +11,10 @@ const project = '30000000-0000-4000-8000-000000000001',
   environment = '50000000-0000-4000-8000-000000000001';
 const cipher = { version: 1, iv: 'AAAAAAAAAAAAAAAA', data: 'AAAAAAAAAAAAAAAAAAAAAA==' };
 async function session(user: string, aal: string) {
-  await db.exec('set local role authenticated');
-  await db.query("select set_config('request.jwt.claims', $1, true)", [
-    JSON.stringify({ sub: user, aal }),
+  await db.exec('set local role envharbor_app');
+  await db.query("select set_config('app.user_id',$1,true), set_config('app.session_id',$2,true)", [
+    user,
+    user + '-' + aal,
   ]);
 }
 async function denied(sql: string, params: unknown[] = []) {
@@ -29,8 +30,30 @@ async function denied(sql: string, params: unknown[] = []) {
 }
 beforeAll(async () => {
   db = await createTestDatabase();
-  await db.query('insert into auth.users values ($1),($2)', [owner, stranger]);
-  await db.query('insert into private.owner_allowlist(user_id) values ($1)', [owner]);
+  await db.query(
+    `insert into auth_user(id,name,email,"twoFactorEnabled") values($1,'Owner','owner@example.test',true),($2,'Other','other@example.test',true)`,
+    [owner, stranger],
+  );
+  for (const [user, accountId] of [
+    [owner, '1001'],
+    [stranger, '1002'],
+  ]) {
+    await db.query(
+      `insert into auth_account(id,"accountId","providerId","userId") values($1,$2,'github',$1)`,
+      [user, accountId],
+    );
+    for (const level of ['unverified', 'verified']) {
+      await db.query(
+        `insert into auth_session(id,token,"userId","expiresAt") values($1,$1,$2,now()+interval '1 day')`,
+        [user + '-' + level, user],
+      );
+      if (level === 'verified')
+        await db.query('insert into private.mfa_sessions(session_id) values($1)', [
+          user + '-' + level,
+        ]);
+    }
+  }
+  await db.query('insert into private.owner_allowlist(github_id) values ($1)', ['1001']);
   for (const [id, ownerId] of [
     [vault, owner],
     [otherVault, stranger],
@@ -68,13 +91,14 @@ afterEach(async () => {
 });
 describe('database-enforced access and integrity', () => {
   it('denies anonymous table access', async () => {
-    await db.exec('set local role anon');
+    await db.exec('create role anonymous nologin');
+    await db.exec('set local role anonymous');
     for (const table of ['vaults', 'projects', 'services', 'environments'])
       await denied('select * from public.' + table);
   });
   it.each([
-    [owner, 'aal1'],
-    [stranger, 'aal2'],
+    [owner, 'unverified'],
+    [stranger, 'verified'],
   ])('blocks reads and writes for %s with %s', async (user, aal) => {
     await session(user, aal);
     for (const table of ['vaults', 'projects', 'services', 'environments']) {
@@ -94,10 +118,10 @@ describe('database-enforced access and integrity', () => {
       { projects: [], services: [], environments: [] },
     ]);
   });
-  it('permits the owner at aal2 and forbids allowlist changes, reassignment, and cross-owner parents', async () => {
-    await session(owner, 'aal2');
+  it('permits the owner with verified MFA and forbids allowlist changes, reassignment, and cross-owner parents', async () => {
+    await session(owner, 'verified');
     expect((await db.query('select * from public.environments')).rows).toHaveLength(1);
-    await denied('update private.owner_allowlist set user_id=$1', [stranger]);
+    await denied('update private.owner_allowlist set github_id=$1', [stranger]);
     await denied('update public.projects set owner_id=$1 where id=$2', [stranger, project]);
     await denied('insert into public.projects(id,owner_id,vault_id,name) values ($1,$2,$3,$4)', [
       crypto.randomUUID(),
@@ -107,7 +131,7 @@ describe('database-enforced access and integrity', () => {
     ]);
   });
   it('rejects stale revisions without overwriting data', async () => {
-    await session(owner, 'aal2');
+    await session(owner, 'verified');
     const first = await db.query(
       'update public.environments set payload=$1 where id=$2 and revision=0 returning revision',
       [cipher, environment],
@@ -123,7 +147,7 @@ describe('database-enforced access and integrity', () => {
     ).toHaveLength(0);
   });
   it('restores atomically and refuses nonempty destinations', async () => {
-    await session(owner, 'aal2');
+    await session(owner, 'verified');
     await denied('select public.restore_vault($1,$2)', [
       vault,
       { projects: [], services: [], environments: [] },
