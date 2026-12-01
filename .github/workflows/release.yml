@@ -4,8 +4,7 @@ on:
     branches: [main]
   workflow_dispatch:
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 concurrency:
   group: release-main
   cancel-in-progress: false
@@ -14,9 +13,16 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
     outputs:
       created: ${{ steps.release.outputs.release_created }}
       tag: ${{ steps.release.outputs.tag_name }}
+      pr_number: ${{ steps.candidate.outputs.pr_number }}
+      head_sha: ${{ steps.candidate.outputs.head_sha }}
+      base_sha: ${{ steps.candidate.outputs.base_sha }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -34,7 +40,7 @@ jobs:
       - uses: googleapis/release-please-action@8b8fd2cc23b2e18957157a9d923d75aa0c6f6ad5 # v4
         id: release
         with:
-          token: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          token: ${{ github.token }}
       - name: Attach the offline reader and concise release notes
         if: steps.release.outputs.release_created == 'true'
         env:
@@ -45,9 +51,93 @@ jobs:
           if test -f .local/release-notes.txt; then
             gh release edit "$RELEASE_TAG" --notes-file .local/release-notes.txt
           fi
-  deploy:
+      - name: Validate the pending release PR
+        id: candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.sha }}
+        run: node scripts/release-automation.mjs select
+  verify-release:
     needs: release
-    if: needs.release.outputs.created == 'true' && vars.CLOUDFLARE_ACCOUNT_ID != '' && vars.CLOUDFLARE_PAGES_PROJECT != '' && vars.VITE_SUPABASE_URL != '' && vars.VITE_SUPABASE_PUBLISHABLE_KEY != ''
+    if: needs.release.outputs.pr_number != ''
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ needs.release.outputs.head_sha }}
+  merge-release:
+    needs: [release, verify-release]
+    if: needs.verify-release.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      merge_sha: ${{ steps.merge.outputs.merge_sha }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .nvmrc
+      - name: Squash-merge the tested release and delete its branch
+        id: merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ needs.release.outputs.pr_number }}
+          HEAD_SHA: ${{ needs.release.outputs.head_sha }}
+          BASE_SHA: ${{ needs.release.outputs.base_sha }}
+        run: node scripts/release-automation.mjs merge
+  publish:
+    needs: merge-release
+    if: needs.merge-release.outputs.merge_sha != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    outputs:
+      created: ${{ steps.release.outputs.release_created }}
+      tag: ${{ steps.release.outputs.tag_name }}
+    steps:
+      # Bot merges do not emit a normal push run. Publish here from the tested merged tree.
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          ref: ${{ needs.merge-release.outputs.merge_sha }}
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm install --global npm@12.2.3
+      - run: npm ci && npm run build
+      - run: node scripts/prepare-release.mjs
+      - uses: googleapis/release-please-action@8b8fd2cc23b2e18957157a9d923d75aa0c6f6ad5 # v4
+        id: release
+        with:
+          token: ${{ github.token }}
+          skip-github-pull-request: true
+      - name: Attach the offline reader and release notes
+        if: steps.release.outputs.release_created == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag_name }}
+        run: |
+          gh release upload "$RELEASE_TAG" dist/offline-reader.html --clobber
+          if test -f .local/release-notes.txt; then
+            gh release edit "$RELEASE_TAG" --notes-file .local/release-notes.txt
+          fi
+  deploy:
+    needs: [release, publish]
+    if: >-
+      always() && !cancelled() &&
+      (needs.release.outputs.created == 'true' || needs.publish.outputs.created == 'true') &&
+      vars.CLOUDFLARE_ACCOUNT_ID != '' && vars.CLOUDFLARE_PAGES_PROJECT != '' &&
+      vars.VITE_SUPABASE_URL != '' && vars.VITE_SUPABASE_PUBLISHABLE_KEY != ''
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: production
@@ -61,7 +151,8 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          ref: ${{ needs.release.outputs.tag }}
+          ref: ${{ needs.publish.outputs.tag || needs.release.outputs.tag }}
+          persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version-file: .nvmrc
