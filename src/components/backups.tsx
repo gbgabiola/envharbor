@@ -109,7 +109,7 @@ export function Backups({
       <section className="settings-section">
         <h2>Read a backup offline</h2>
         <p className="muted">
-          Download the standalone reader with your backup. It works without Supabase or network
+          Download the standalone reader with your backup. It works without the backend or network
           access using your passphrase or recovery key.
         </p>
         <div className="heading-actions">
