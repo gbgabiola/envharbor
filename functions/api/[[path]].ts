@@ -21,6 +21,9 @@ export const onRequest = async (context: {
     );
   // Construct and close the WebSocket pool within a single Cloudflare request.
   const pool = new Pool({ connectionString: env.DATABASE_URL, max: 2 });
+  pool.on('error', () => {
+    // Active query failures reject their promises; idle sockets may close during isolate teardown.
+  });
   const client = await pool.connect().catch(() => null);
   if (!client) {
     context.waitUntil(pool.end());
