@@ -300,3 +300,28 @@ it('discards a changed draft only after explicit confirmation', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Edit API_KEY in Production' }));
   expect((screen.getByLabelText('Value') as HTMLTextAreaElement).value).toBe('production-secret');
 });
+
+it('does not save unchanged or reverted comparison edits', async () => {
+  const save = vi.spyOn(repository, 'saveEnvironment').mockResolvedValue(undefined);
+  show();
+  await screen.findByText('Different value');
+  fireEvent.click(screen.getByRole('button', { name: 'Edit API_KEY in Production' }));
+  const button = screen.getByRole('button', { name: 'Save to Production' }) as HTMLButtonElement;
+  expect(button.disabled).toBe(true);
+  fireEvent.submit(button.closest('form')!);
+  expect(save).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText('Value'), { target: { value: 'changed' } });
+  expect(button.disabled).toBe(false);
+  fireEvent.change(screen.getByLabelText('Value'), { target: { value: 'production-secret' } });
+  expect(button.disabled).toBe(true);
+});
+it('does not offer to save a transfer with an identical destination value and note', async () => {
+  show();
+  await screen.findByText('Different value');
+  fireEvent.click(screen.getByLabelText('Show differences only'));
+  fireEvent.click(screen.getByRole('button', { name: 'Copy SAME from Development to Production' }));
+  expect(
+    (screen.getByRole('button', { name: 'Review copy to Production' }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+});

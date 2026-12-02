@@ -710,7 +710,8 @@ function EntityForm({
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          if (name.trim()) void onSave(name.trim());
+          if (!busy && name.trim() && (!entity?.id || name.trim() !== entity.name))
+            void onSave(name.trim());
         }}
       >
         <label>
@@ -734,7 +735,9 @@ function EntityForm({
           <Button variant="outline" type="button" onClick={onClose}>
             Cancel
           </Button>
-          <Button disabled={busy || !name.trim()}>
+          <Button
+            disabled={busy || !name.trim() || Boolean(entity?.id && name.trim() === entity.name)}
+          >
             {busy ? 'Saving…' : entity?.id ? 'Save changes' : 'Create ' + label}
           </Button>
         </div>

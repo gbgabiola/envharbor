@@ -417,7 +417,7 @@ function VariableForm({
     register,
     handleSubmit,
     setError,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<Variable>({
     resolver: zodResolver(variableSchema),
     defaultValues:
@@ -437,6 +437,7 @@ function VariableForm({
     >
       <form
         onSubmit={handleSubmit(async (row) => {
+          if (busy || !isDirty) return;
           if (rows.some((v) => v.key === row.key && v.id !== row.id)) {
             setError('key', { message: 'This variable name already exists.' });
             return;
@@ -489,7 +490,7 @@ function VariableForm({
           <Button type="button" variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button disabled={busy}>{busy ? 'Encrypting…' : 'Save variable'}</Button>
+          <Button disabled={busy || !isDirty}>{busy ? 'Encrypting…' : 'Save variable'}</Button>
         </div>
       </form>
     </Dialog>
@@ -518,6 +519,12 @@ function ImportDialog({
       setError('');
     }
   }, [open]);
+  const hasChanges = Boolean(
+    incoming?.some((row) => {
+      const existing = rows.find((current) => current.key === row.key);
+      return !existing || (replace && row.value !== existing.value);
+    }),
+  );
   const conflicts = incoming?.filter((v) => rows.some((row) => row.key === v.key)) ?? [];
   return (
     <Dialog
@@ -583,9 +590,9 @@ function ImportDialog({
           Cancel
         </Button>
         <Button
-          disabled={busy || !incoming?.length}
+          disabled={busy || !hasChanges}
           onClick={() => {
-            if (incoming) void onSave(mergeImport(rows, incoming, replace));
+            if (!busy && hasChanges && incoming) void onSave(mergeImport(rows, incoming, replace));
           }}
         >
           {busy ? 'Importing…' : 'Import variables'}
