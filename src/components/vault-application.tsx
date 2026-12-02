@@ -40,7 +40,7 @@ function VaultSession({ epoch }: { epoch: number }) {
         <p>Opening your harbor…</p>
       </div>
     );
-  if (query.isError)
+  if (!query.data)
     return (
       <div className="loading-page">
         <LockKeyhole size={30} />
