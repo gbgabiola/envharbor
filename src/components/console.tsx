@@ -28,13 +28,14 @@ import { Button } from './ui/button';
 import { Dialog } from './ui/dialog';
 import { Empty } from './empty';
 import { Variables } from './variables';
+import { EnvironmentOrganizer } from './environment-organizer';
 import { Backups } from './backups';
 import { EnvironmentComparison } from './environment-comparison';
 import { vaultMemory } from '../lib/vault-memory';
 import { repository } from '../lib/repository';
 import { encryptVariables } from '../lib/crypto';
 import { demoMode, signOut } from '../lib/backend';
-import type { VaultState } from '../lib/models';
+import type { VaultState, Environment } from '../lib/models';
 type EntityTable = 'projects' | 'services' | 'environments';
 type EntityDialog = { table: EntityTable; parentId: string; id?: string; name?: string };
 export function Console({
@@ -58,6 +59,11 @@ export function Console({
   );
   const [mobileNav, setMobileNav] = useState(false);
   const [comparing, setComparing] = useState(false);
+  const [organizing, setOrganizing] = useState<{
+    environments: Environment[];
+    environment: Environment;
+    serviceName: string;
+  } | null>(null);
   const [entity, setEntity] = useState<EntityDialog | null>(null);
   const [deleteEntity, setDeleteEntity] = useState<{
     table: EntityTable;
@@ -259,7 +265,9 @@ export function Console({
   );
   return (
     <div className="app-shell">
-      <aside className="sidebar">{navigation}</aside>
+      <aside className="sidebar" inert={!!organizing}>
+        {navigation}
+      </aside>
       <Dialog title="Navigation" open={mobileNav} onOpenChange={setMobileNav}>
         <div className="mobile-navigation">{navigation}</div>
       </Dialog>
@@ -271,6 +279,7 @@ export function Console({
               variant="ghost"
               size="icon"
               aria-label="Open navigation"
+              disabled={!!organizing}
               onClick={() => setMobileNav(true)}
             >
               <Menu size={20} />
@@ -328,302 +337,329 @@ export function Console({
               </Button>
             </div>
           )}
-          <Routes>
-            <Route
-              path="/"
-              element={
-                <>
-                  <div className="page-heading">
-                    <div>
-                      <span className="eyebrow">YOUR CONFIGURATION, ORGANIZED</span>
-                      <h1>{project?.name ?? 'Your projects'}</h1>
-                      <p className="muted">Everything your project needs. Safely in one place.</p>
-                    </div>
-                    {project && (
-                      <div className="heading-actions">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() =>
-                            setEntity({
-                              table: 'projects',
-                              parentId: state.profile!.id,
-                              id: project.id,
-                              name: project.name,
-                            })
-                          }
-                        >
-                          <Pencil size={15} />
-                          Rename project
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label="Delete project"
-                          onClick={() =>
-                            setDeleteEntity({
-                              table: 'projects',
-                              id: project.id,
-                              name: project.name,
-                            })
-                          }
-                        >
-                          <Trash2 size={17} />
-                        </Button>
+          {organizing ? (
+            <EnvironmentOrganizer
+              environments={organizing.environments}
+              environmentId={organizing.environment.id}
+              serviceName={organizing.serviceName}
+              vaultId={state.profile!.id}
+              vaultKey={vaultKey}
+              epoch={epoch}
+              reload={reload}
+              notify={setNotice}
+              onClose={() => setOrganizing(null)}
+            />
+          ) : (
+            <Routes>
+              <Route
+                path="/"
+                element={
+                  <>
+                    <div className="page-heading">
+                      <div>
+                        <span className="eyebrow">YOUR CONFIGURATION, ORGANIZED</span>
+                        <h1>{project?.name ?? 'Your projects'}</h1>
+                        <p className="muted">Everything your project needs. Safely in one place.</p>
                       </div>
-                    )}
-                  </div>
-                  {!project ? (
-                    <Empty
-                      icon="project"
-                      title="Every project starts with a safe place."
-                      description="Create your first project, then organize its services and environments."
-                      action={
-                        <Button
-                          onClick={() =>
-                            setEntity({ table: 'projects', parentId: state.profile!.id })
-                          }
-                        >
-                          <Plus size={17} />
-                          Create project
-                        </Button>
-                      }
-                    />
-                  ) : !service ? (
-                    <Empty
-                      icon="service"
-                      title="Add your first service."
-                      description="Keep your API, storefront, and other applications organized independently."
-                      action={
-                        <Button
-                          onClick={() => setEntity({ table: 'services', parentId: project.id })}
-                        >
-                          <Plus size={17} />
-                          Add service
-                        </Button>
-                      }
-                    />
-                  ) : (
-                    <>
-                      <div className="service-heading">
-                        <div>
-                          <Layers size={18} />
-                          <h2>{service.name}</h2>
-                          <span className="tag">Service</span>
-                        </div>
-                        <div>
+                      {project && (
+                        <div className="heading-actions">
                           <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label="Rename service"
+                            variant="outline"
+                            size="sm"
                             onClick={() =>
                               setEntity({
-                                table: 'services',
-                                parentId: project.id,
-                                id: service.id,
-                                name: service.name,
+                                table: 'projects',
+                                parentId: state.profile!.id,
+                                id: project.id,
+                                name: project.name,
                               })
                             }
                           >
-                            <Pencil size={16} />
+                            <Pencil size={15} />
+                            Rename project
                           </Button>
                           <Button
                             variant="ghost"
                             size="icon"
-                            aria-label="Delete service"
+                            aria-label="Delete project"
                             onClick={() =>
                               setDeleteEntity({
-                                table: 'services',
-                                id: service.id,
-                                name: service.name,
+                                table: 'projects',
+                                id: project.id,
+                                name: project.name,
                               })
                             }
                           >
-                            <Trash2 size={16} />
+                            <Trash2 size={17} />
                           </Button>
                         </div>
-                      </div>
-                      {comparing && environment && (
-                        <EnvironmentComparison
-                          key={service.id}
-                          environments={environments}
-                          initialId={environment.id}
-                          vaultId={state.profile!.id}
-                          vaultKey={vaultKey}
-                          epoch={epoch}
-                          reload={reload}
-                          onClose={() => setComparing(false)}
-                        />
                       )}
-                      <div className="environment-bar">
-                        <div className="environment-tabs" role="tablist" aria-label="Environments">
-                          {environments.map((e) => (
-                            <button
-                              role="tab"
-                              id={'tab-' + e.id}
-                              aria-controls="variables-panel"
-                              aria-selected={e.id === environment?.id}
-                              key={e.id}
-                              className={e.id === environment?.id ? 'selected' : ''}
-                              onClick={() => setEnvironmentId(e.id)}
+                    </div>
+                    {!project ? (
+                      <Empty
+                        icon="project"
+                        title="Every project starts with a safe place."
+                        description="Create your first project, then organize its services and environments."
+                        action={
+                          <Button
+                            onClick={() =>
+                              setEntity({ table: 'projects', parentId: state.profile!.id })
+                            }
+                          >
+                            <Plus size={17} />
+                            Create project
+                          </Button>
+                        }
+                      />
+                    ) : !service ? (
+                      <Empty
+                        icon="service"
+                        title="Add your first service."
+                        description="Keep your API, storefront, and other applications organized independently."
+                        action={
+                          <Button
+                            onClick={() => setEntity({ table: 'services', parentId: project.id })}
+                          >
+                            <Plus size={17} />
+                            Add service
+                          </Button>
+                        }
+                      />
+                    ) : (
+                      <>
+                        <div className="service-heading">
+                          <div>
+                            <Layers size={18} />
+                            <h2>{service.name}</h2>
+                            <span className="tag">Service</span>
+                          </div>
+                          <div>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label="Rename service"
+                              onClick={() =>
+                                setEntity({
+                                  table: 'services',
+                                  parentId: project.id,
+                                  id: service.id,
+                                  name: service.name,
+                                })
+                              }
                             >
-                              <span
-                                className={
-                                  e.name.toLowerCase() === 'production'
-                                    ? 'env-dot production'
-                                    : 'env-dot'
-                                }
-                              />
-                              {e.name}
-                            </button>
-                          ))}
-                        </div>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setEntity({ table: 'environments', parentId: service.id })}
-                        >
-                          <Plus size={15} />
-                          Environment
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          disabled={environments.length < 2}
-                          onClick={() => setComparing(true)}
-                          title={
-                            environments.length < 2
-                              ? 'Add a second environment to compare'
-                              : undefined
-                          }
-                        >
-                          <ArrowLeftRight size={15} />
-                          Compare environments
-                        </Button>
-                      </div>
-                      {!environment ? (
-                        <Empty
-                          icon="environment"
-                          title="Give this service an environment."
-                          description="Start with Development, Staging, and Production, or create your own."
-                          action={
-                            <Button disabled={busy} onClick={() => void addDefaults()}>
-                              Create suggested environments
+                              <Pencil size={16} />
                             </Button>
-                          }
-                        />
-                      ) : (
-                        <div
-                          id="variables-panel"
-                          role="tabpanel"
-                          aria-labelledby={'tab-' + environment.id}
-                        >
-                          <Variables
-                            key={environment.id + ':' + environment.revision}
-                            environment={environment}
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label="Delete service"
+                              onClick={() =>
+                                setDeleteEntity({
+                                  table: 'services',
+                                  id: service.id,
+                                  name: service.name,
+                                })
+                              }
+                            >
+                              <Trash2 size={16} />
+                            </Button>
+                          </div>
+                        </div>
+                        {comparing && environment && (
+                          <EnvironmentComparison
+                            key={service.id}
+                            environments={environments}
+                            initialId={environment.id}
                             vaultId={state.profile!.id}
                             vaultKey={vaultKey}
                             epoch={epoch}
                             reload={reload}
-                            notify={setNotice}
-                            onRename={() =>
-                              setEntity({
-                                table: 'environments',
-                                parentId: service.id,
-                                id: environment.id,
-                                name: environment.name,
-                              })
+                            onClose={() => setComparing(false)}
+                          />
+                        )}
+                        <div className="environment-bar">
+                          <div
+                            className="environment-tabs"
+                            role="tablist"
+                            aria-label="Environments"
+                          >
+                            {environments.map((e) => (
+                              <button
+                                role="tab"
+                                id={'tab-' + e.id}
+                                aria-controls="variables-panel"
+                                aria-selected={e.id === environment?.id}
+                                key={e.id}
+                                className={e.id === environment?.id ? 'selected' : ''}
+                                onClick={() => setEnvironmentId(e.id)}
+                              >
+                                <span
+                                  className={
+                                    e.name.toLowerCase() === 'production'
+                                      ? 'env-dot production'
+                                      : 'env-dot'
+                                  }
+                                />
+                                {e.name}
+                              </button>
+                            ))}
+                          </div>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() =>
+                              setEntity({ table: 'environments', parentId: service.id })
                             }
-                            onDelete={() =>
-                              setDeleteEntity({
-                                table: 'environments',
-                                id: environment.id,
-                                name: environment.name,
-                              })
+                          >
+                            <Plus size={15} />
+                            Environment
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={environments.length < 2}
+                            onClick={() => setComparing(true)}
+                            title={
+                              environments.length < 2
+                                ? 'Add a second environment to compare'
+                                : undefined
+                            }
+                          >
+                            <ArrowLeftRight size={15} />
+                            Compare environments
+                          </Button>
+                        </div>
+                        {!environment ? (
+                          <Empty
+                            icon="environment"
+                            title="Give this service an environment."
+                            description="Start with Development, Staging, and Production, or create your own."
+                            action={
+                              <Button disabled={busy} onClick={() => void addDefaults()}>
+                                Create suggested environments
+                              </Button>
                             }
                           />
-                        </div>
-                      )}
-                    </>
-                  )}
-                  <div className="bottom-caption">
-                    <ShieldCheck size={15} />
-                    <span>Values are encrypted before they leave your browser.</span>
-                    <span className="spacer" />
-                    <CircleHelp size={15} />
-                    <span>Locks after 5 minutes of inactivity</span>
-                  </div>
-                </>
-              }
-            />
-            <Route
-              path="/backups"
-              element={
-                <Backups
-                  state={state}
-                  vaultKey={vaultKey}
-                  epoch={epoch}
-                  reload={reload}
-                  notify={setNotice}
-                />
-              }
-            />
-            <Route
-              path="/settings"
-              element={
-                <>
-                  <div className="page-heading">
-                    <div>
-                      <span className="eyebrow">MAKE YOURSELF AT HOME</span>
-                      <h1>Settings</h1>
-                      <p className="muted">A few preferences for your personal workspace.</p>
+                        ) : (
+                          <div
+                            id="variables-panel"
+                            role="tabpanel"
+                            aria-labelledby={'tab-' + environment.id}
+                          >
+                            <Variables
+                              key={environment.id + ':' + environment.revision}
+                              environment={environment}
+                              vaultId={state.profile!.id}
+                              vaultKey={vaultKey}
+                              epoch={epoch}
+                              reload={reload}
+                              notify={setNotice}
+                              onOrganize={() =>
+                                setOrganizing({
+                                  environments: [...environments],
+                                  environment,
+                                  serviceName: service.name,
+                                })
+                              }
+                              onRename={() =>
+                                setEntity({
+                                  table: 'environments',
+                                  parentId: service.id,
+                                  id: environment.id,
+                                  name: environment.name,
+                                })
+                              }
+                              onDelete={() =>
+                                setDeleteEntity({
+                                  table: 'environments',
+                                  id: environment.id,
+                                  name: environment.name,
+                                })
+                              }
+                            />
+                          </div>
+                        )}
+                      </>
+                    )}
+                    <div className="bottom-caption">
+                      <ShieldCheck size={15} />
+                      <span>Values are encrypted before they leave your browser.</span>
+                      <span className="spacer" />
+                      <CircleHelp size={15} />
+                      <span>Locks after 5 minutes of inactivity</span>
                     </div>
-                  </div>
-                  <section className="settings-section">
-                    <h2>Appearance</h2>
-                    <p className="muted">Choose a theme, or follow your device.</p>
-                    <div className="theme-options">
-                      {(['system', 'light', 'dark'] as const).map((t) => (
-                        <Button
-                          variant={theme === t ? 'default' : 'outline'}
-                          key={t}
-                          onClick={() => setTheme(t)}
-                        >
-                          {t === 'dark' ? <Moon size={16} /> : <Sun size={16} />}
-                          <span className="capitalize">{t}</span>
-                          {theme === t && <Check size={14} />}
-                        </Button>
-                      ))}
+                  </>
+                }
+              />
+              <Route
+                path="/backups"
+                element={
+                  <Backups
+                    state={state}
+                    vaultKey={vaultKey}
+                    epoch={epoch}
+                    reload={reload}
+                    notify={setNotice}
+                  />
+                }
+              />
+              <Route
+                path="/settings"
+                element={
+                  <>
+                    <div className="page-heading">
+                      <div>
+                        <span className="eyebrow">MAKE YOURSELF AT HOME</span>
+                        <h1>Settings</h1>
+                        <p className="muted">A few preferences for your personal workspace.</p>
+                      </div>
                     </div>
-                  </section>
-                  <section className="settings-section">
-                    <h2>Vault security</h2>
-                    <p className="muted">
-                      AES-256-GCM encryption · GitHub login and MFA · 5-minute automatic lock.
-                    </p>
-                    <p className="muted">
-                      Your passphrase and recovery key never leave this browser. Account access
-                      recovery and vault decryption are separate.
-                    </p>
-                    <Button variant="outline" onClick={() => vaultMemory.lock()}>
-                      <LockKeyhole size={16} />
-                      Lock now
-                    </Button>
-                  </section>
-                  <section className="settings-section">
-                    <h2>Application</h2>
-                    <p className="muted">
-                      EnvHarbor v{__APP_VERSION__} · commit {__COMMIT_SHA__.slice(0, 7)}
-                    </p>
-                    <p className="muted">
-                      No analytics, third-party scripts, or persistent decrypted storage.
-                    </p>
-                  </section>
-                </>
-              }
-            />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+                    <section className="settings-section">
+                      <h2>Appearance</h2>
+                      <p className="muted">Choose a theme, or follow your device.</p>
+                      <div className="theme-options">
+                        {(['system', 'light', 'dark'] as const).map((t) => (
+                          <Button
+                            variant={theme === t ? 'default' : 'outline'}
+                            key={t}
+                            onClick={() => setTheme(t)}
+                          >
+                            {t === 'dark' ? <Moon size={16} /> : <Sun size={16} />}
+                            <span className="capitalize">{t}</span>
+                            {theme === t && <Check size={14} />}
+                          </Button>
+                        ))}
+                      </div>
+                    </section>
+                    <section className="settings-section">
+                      <h2>Vault security</h2>
+                      <p className="muted">
+                        AES-256-GCM encryption · GitHub login and MFA · 5-minute automatic lock.
+                      </p>
+                      <p className="muted">
+                        Your passphrase and recovery key never leave this browser. Account access
+                        recovery and vault decryption are separate.
+                      </p>
+                      <Button variant="outline" onClick={() => vaultMemory.lock()}>
+                        <LockKeyhole size={16} />
+                        Lock now
+                      </Button>
+                    </section>
+                    <section className="settings-section">
+                      <h2>Application</h2>
+                      <p className="muted">
+                        EnvHarbor v{__APP_VERSION__} · commit {__COMMIT_SHA__.slice(0, 7)}
+                      </p>
+                      <p className="muted">
+                        No analytics, third-party scripts, or persistent decrypted storage.
+                      </p>
+                    </section>
+                  </>
+                }
+              />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          )}
         </main>
         <footer className="app-footer">
           <Anchor size={14} />

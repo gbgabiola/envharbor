@@ -1,5 +1,6 @@
 import { api, BackendError, demoMode } from './backend';
 import { takeVaultLoad } from './vault-preload';
+import type { OrganizationChange } from './ordering';
 import { emptyState, vaultStateSchema, type VaultState, type Profile, type Cipher } from './models';
 
 let demoState = emptyState();
@@ -51,7 +52,13 @@ export const repository = {
   async rename(table: 'projects' | 'services' | 'environments', id: string, name: string) {
     if (!demoMode) return mutate({ action: 'rename', table, id, name });
     const row = demoState[table].find((row) => row.id === id);
-    if (row) row.name = name;
+    if (row) {
+      row.name = name;
+      if ('revision' in row) {
+        row.revision++;
+        row.updated_at = new Date().toISOString();
+      }
+    }
   },
   async remove(table: 'projects' | 'services' | 'environments', id: string) {
     if (!demoMode) return mutate({ action: 'remove', table, id });
@@ -72,6 +79,41 @@ export const repository = {
     row.payload = clone(payload);
     row.revision++;
     row.updated_at = new Date().toISOString();
+  },
+  async organize(change: OrganizationChange) {
+    if (!demoMode) return mutate({ action: 'organize', ...change });
+    const current = demoState.environments.filter((row) => row.service_id === change.service_id);
+    const expected = new Map(change.expected.map((row) => [row.id, row.revision]));
+    if (
+      current.length !== change.ids.length ||
+      current.length !== change.expected.length ||
+      new Set(change.ids).size !== current.length ||
+      expected.size !== current.length ||
+      current.some((row) => expected.get(row.id) !== row.revision) ||
+      change.ids.some((id) => !expected.has(id))
+    )
+      throw new ConflictError();
+    if (
+      change.variable &&
+      !current.some(
+        (row) => row.id === change.variable!.id && row.revision === change.variable!.revision,
+      )
+    )
+      throw new ConflictError();
+    const ordered = change.ids.map((id, index) => {
+      const original = current.find((row) => row.id === id)!;
+      const row = clone(original);
+      if (current[index].id !== id || change.variable?.id === id) {
+        row.revision++;
+        row.updated_at = new Date().toISOString();
+      }
+      if (change.variable?.id === id) row.payload = clone(change.variable.payload);
+      return row;
+    });
+    let index = 0;
+    demoState.environments = demoState.environments.map((row) =>
+      row.service_id === change.service_id ? ordered[index++] : row,
+    );
   },
   async restore(
     vaultId: string,

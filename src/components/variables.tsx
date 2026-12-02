@@ -5,6 +5,7 @@ import {
   Eye,
   EyeOff,
   FileKey2,
+  GripVertical,
   LockKeyhole,
   MoreHorizontal,
   Pencil,
@@ -24,6 +25,12 @@ import { repository, ConflictError } from '../lib/repository';
 import { decryptVariables, encryptVariables } from '../lib/crypto';
 import { mergeImport, parseEnv, serializeEnv } from '../lib/dotenv';
 import { downloadFile, fileText } from '../lib/utils';
+import {
+  readVariableSort,
+  sortVariables,
+  writeVariableSort,
+  type VariableSort,
+} from '../lib/ordering';
 import { variableSchema, type Variable, type Environment } from '../lib/models';
 
 export function Variables({
@@ -35,6 +42,7 @@ export function Variables({
   notify,
   onRename,
   onDelete,
+  onOrganize,
 }: {
   environment: Environment;
   vaultId: string;
@@ -44,9 +52,11 @@ export function Variables({
   notify: (text: string) => void;
   onRename: () => void;
   onDelete: () => void;
+  onOrganize: () => void;
 }) {
   const [rows, setRows] = useState<Variable[] | null>(null);
   const [search, setSearch] = useState('');
+  const [sort, setSort] = useState<VariableSort>(() => readVariableSort(environment.id));
   const [error, setError] = useState('');
   const [conflict, setConflict] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -97,7 +107,9 @@ export function Variables({
       setBusy(false);
     }
   }
-  const visible = rows?.filter((row) => row.key.toLowerCase().includes(search.toLowerCase())) ?? [];
+  const visible = sortVariables(rows ?? [], sort).filter((row) =>
+    row.key.toLowerCase().includes(search.toLowerCase()),
+  );
   return (
     <section className="variables-section">
       <div className="variables-title">
@@ -105,38 +117,49 @@ export function Variables({
           <h2>Environment variables</h2>
           <span className="count-badge">{rows?.length ?? '—'}</span>
         </div>
-        <div className="relative">
+        <div className="variables-heading-actions">
           <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Environment actions"
-            onClick={() => setMore(!more)}
+            variant="outline"
+            size="sm"
+            disabled={!rows || busy || conflict}
+            onClick={onOrganize}
           >
-            <MoreHorizontal size={20} />
+            <GripVertical size={16} />
+            Organize
           </Button>
-          {more && (
-            <div className="action-menu">
-              <button
-                onClick={() => {
-                  setMore(false);
-                  onRename();
-                }}
-              >
-                <Pencil size={15} />
-                Rename environment
-              </button>
-              <button
-                className="danger-text"
-                onClick={() => {
-                  setMore(false);
-                  onDelete();
-                }}
-              >
-                <Trash2 size={15} />
-                Delete environment
-              </button>
-            </div>
-          )}
+          <div className="relative">
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Environment actions"
+              onClick={() => setMore(!more)}
+            >
+              <MoreHorizontal size={20} />
+            </Button>
+            {more && (
+              <div className="action-menu">
+                <button
+                  onClick={() => {
+                    setMore(false);
+                    onRename();
+                  }}
+                >
+                  <Pencil size={15} />
+                  Rename environment
+                </button>
+                <button
+                  className="danger-text"
+                  onClick={() => {
+                    setMore(false);
+                    onDelete();
+                  }}
+                >
+                  <Trash2 size={15} />
+                  Delete environment
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
       <p className="muted variables-description">
@@ -158,6 +181,23 @@ export function Variables({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
+        </label>
+        <label className="variables-sort">
+          <span className="sr-only">Sort variables</span>
+          <select
+            aria-label="Sort variables"
+            value={sort}
+            disabled={!rows || busy}
+            onChange={(event) => {
+              const value = event.target.value as VariableSort;
+              setSort(value);
+              writeVariableSort(environment.id, value);
+            }}
+          >
+            <option value="name-asc">Name A–Z</option>
+            <option value="name-desc">Name Z–A</option>
+            <option value="custom">Custom order</option>
+          </select>
         </label>
         <div className="toolbar-buttons">
           <Button
