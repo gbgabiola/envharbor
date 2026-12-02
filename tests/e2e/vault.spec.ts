@@ -110,3 +110,40 @@ test('renders a usable desktop and mobile console', async ({ page }) => {
   await page.getByRole('dialog').getByRole('link', { name: 'Settings', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
 });
+
+test('compares environments without exposing values and closes across tabs when locked', async ({
+  page,
+  context,
+}) => {
+  await unlock(page);
+  await page.getByRole('button', { name: 'Compare environments', exact: true }).click();
+  let dialog = page.getByRole('dialog', { name: 'Compare environments' });
+  await expect(
+    dialog.getByText('Both environments have the same variable names, values, and notes.'),
+  ).toBeVisible();
+  await dialog.getByRole('button', { name: 'Close dialog' }).click();
+  await page.getByRole('tab', { name: 'Production', exact: true }).click();
+  await page.getByRole('button', { name: 'Edit API_KEY', exact: true }).click();
+  await page.getByLabel('Value', { exact: true }).fill('synthetic-production-comparison');
+  await page.getByRole('button', { name: 'Save variable', exact: true }).click();
+  await page.getByRole('button', { name: 'Compare environments', exact: true }).click();
+  dialog = page.getByRole('dialog', { name: 'Compare environments' });
+  await expect(dialog.getByText('Different value', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('synthetic-production-comparison', { exact: true })).toHaveCount(0);
+  await expect(dialog.getByText('demo-only-not-a-real-secret', { exact: true })).toHaveCount(0);
+  await dialog.getByLabel('First environment').selectOption({ label: 'Development' });
+  await expect(dialog.getByText('Choose two different environments.')).toBeVisible();
+  await dialog.getByLabel('Second environment').selectOption({ label: 'Production' });
+  await expect(dialog.getByText('Different value', { exact: true })).toBeVisible();
+  await dialog.getByLabel('Search compared variable names').fill('API_KEY');
+  await expect(dialog.getByText('API_KEY', { exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 375, height: 812 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await mkdir('.local', { recursive: true });
+  await page.screenshot({ path: '.local/comparison-mobile.png', fullPage: true });
+  const second = await context.newPage();
+  await unlock(second);
+  await second.getByRole('button', { name: 'Lock vault', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Unlock vault', exact: true })).toBeVisible();
+});

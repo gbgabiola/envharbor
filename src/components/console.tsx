@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import {
   Anchor,
+  ArrowLeftRight,
   Archive,
   Check,
   ChevronDown,
@@ -28,6 +29,7 @@ import { Dialog } from './ui/dialog';
 import { Empty } from './empty';
 import { Variables } from './variables';
 import { Backups } from './backups';
+import { EnvironmentComparison } from './environment-comparison';
 import { vaultMemory } from '../lib/vault-memory';
 import { repository } from '../lib/repository';
 import { encryptVariables } from '../lib/crypto';
@@ -55,6 +57,7 @@ export function Console({
     state.environments.find((e) => e.service_id === serviceId)?.id ?? '',
   );
   const [mobileNav, setMobileNav] = useState(false);
+  const [comparing, setComparing] = useState(false);
   const [entity, setEntity] = useState<EntityDialog | null>(null);
   const [deleteEntity, setDeleteEntity] = useState<{
     table: EntityTable;
@@ -440,6 +443,17 @@ export function Console({
                           </Button>
                         </div>
                       </div>
+                      {comparing && environment && (
+                        <EnvironmentComparison
+                          key={service.id}
+                          environments={environments}
+                          initialId={environment.id}
+                          vaultId={state.profile!.id}
+                          vaultKey={vaultKey}
+                          epoch={epoch}
+                          onClose={() => setComparing(false)}
+                        />
+                      )}
                       <div className="environment-bar">
                         <div className="environment-tabs" role="tablist" aria-label="Environments">
                           {environments.map((e) => (
@@ -470,6 +484,20 @@ export function Console({
                         >
                           <Plus size={15} />
                           Environment
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={environments.length < 2}
+                          onClick={() => setComparing(true)}
+                          title={
+                            environments.length < 2
+                              ? 'Add a second environment to compare'
+                              : undefined
+                          }
+                        >
+                          <ArrowLeftRight size={15} />
+                          Compare environments
                         </Button>
                       </div>
                       {!environment ? (
