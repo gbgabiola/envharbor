@@ -1,3 +1,4 @@
+import { Copy, Eye, EyeOff, Pencil } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { Environment, Variable } from '../lib/models';
 import { Button } from './ui/button';
@@ -35,7 +36,10 @@ export function ComparisonValue({
   return (
     <div className="comparison-value">
       <strong
-        className={environment.name.toLowerCase() === 'production' ? 'comparison-production' : ''}
+        className={
+          'comparison-mobile-environment ' +
+          (environment.name.toLowerCase() === 'production' ? 'comparison-production' : '')
+        }
       >
         {environment.name}
       </strong>
@@ -45,20 +49,22 @@ export function ComparisonValue({
           <p className="muted small">{revealed ? variable.note || 'No note' : 'Note hidden'}</p>
           <div className="comparison-actions">
             <Button
-              size="sm"
-              variant="outline"
+              size="icon"
+              variant="ghost"
               disabled={busy}
               aria-label={
                 (revealed ? 'Hide ' : 'Reveal ') + variable.key + ' in ' + environment.name
               }
+              title={revealed ? 'Hide' : 'Reveal'}
               onClick={() => setRevealed(!revealed)}
             >
-              {revealed ? 'Hide' : 'Reveal'}
+              {revealed ? <EyeOff size={16} /> : <Eye size={16} />}
             </Button>
             <Button
-              size="sm"
-              variant="outline"
+              size="icon"
+              variant="ghost"
               disabled={busy}
+              title="Copy value"
               aria-label={'Copy value of ' + variable.key + ' in ' + environment.name}
               onClick={async () => {
                 try {
@@ -71,16 +77,17 @@ export function ComparisonValue({
                 }
               }}
             >
-              Copy value
+              <Copy size={16} />
             </Button>
             <Button
-              size="sm"
-              variant="outline"
+              size="icon"
+              variant="ghost"
               disabled={busy}
+              title="Edit"
               aria-label={'Edit ' + variable.key + ' in ' + environment.name}
               onClick={onEdit}
             >
-              Edit
+              <Pencil size={16} />
             </Button>
             <Button
               size="sm"
