@@ -1237,6 +1237,9 @@ form p {
 .dialog-content.dialog-wide {
   width: min(96vw, 1100px);
 }
+.comparison-mobile-environment {
+  display: none;
+}
 .comparison-value {
   display: grid;
   gap: 0.65rem;
@@ -1269,6 +1272,9 @@ form p {
   width: 18%;
 }
 @media (max-width: 700px) {
+  .comparison-mobile-environment {
+    display: block;
+  }
   .comparison-editor-table thead {
     position: absolute;
     width: 1px;
