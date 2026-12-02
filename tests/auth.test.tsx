@@ -2,6 +2,8 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/react';
 import { AuthGate } from '../src/components/auth-gate';
+import { preloadVault } from '../src/lib/vault-preload';
+vi.mock('../src/lib/vault-preload', () => ({ preloadVault: vi.fn() }));
 const mocks = vi.hoisted(() => ({ api: vi.fn() }));
 vi.mock('../src/lib/backend', () => ({
   demoMode: false,
@@ -17,6 +19,7 @@ vi.mock('../src/lib/backend', () => ({
   },
 }));
 beforeEach(() => {
+  vi.mocked(preloadVault).mockClear();
   mocks.api
     .mockReset()
     .mockResolvedValue({ userId: 'owner', owner: true, enrolled: true, verified: true });
@@ -45,6 +48,7 @@ describe('authentication gate', () => {
       </AuthGate>,
     );
     await screen.findByRole('button', { name: 'Continue with GitHub' });
+    expect(preloadVault).not.toHaveBeenCalled();
     expect(screen.queryByText('Protected vault')).toBeNull();
   });
   it('renders vault content only after server owner and MFA checks', async () => {
@@ -55,6 +59,7 @@ describe('authentication gate', () => {
     );
     expect(screen.queryByText('Protected vault')).toBeNull();
     await screen.findByText('Protected vault');
+    expect(preloadVault).toHaveBeenCalledOnce();
     expect(mocks.api).toHaveBeenCalledWith('session');
   });
   it('denies an authenticated non-owner', async () => {
@@ -65,6 +70,7 @@ describe('authentication gate', () => {
       </AuthGate>,
     );
     await screen.findByRole('heading', { name: 'This vault is private.' });
+    expect(preloadVault).not.toHaveBeenCalled();
     expect(screen.queryByText('Protected vault')).toBeNull();
   });
   it('requires authenticator enrollment before vault access', async () => {
@@ -85,6 +91,7 @@ describe('authentication gate', () => {
       </AuthGate>,
     );
     await screen.findByLabelText('Authentication code');
+    expect(preloadVault).not.toHaveBeenCalled();
     expect(screen.queryByText('Protected vault')).toBeNull();
   });
   it('fails closed when authorization is unavailable', async () => {

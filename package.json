@@ -17,6 +17,7 @@
     "test:watch": "vitest",
     "test:db": "vitest run tests/database.test.ts",
     "test:e2e": "playwright test",
+    "test:production": "playwright test --config playwright.production.config.ts",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
