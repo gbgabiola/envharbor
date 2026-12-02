@@ -1,9 +1,7 @@
-import { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useRef, useState } from 'react';
 import { Anchor, KeyRound, ShieldCheck, Download, LockKeyhole } from 'lucide-react';
 import type { Profile, VaultState } from '../lib/models';
-import { createVault, recoverVault, unlockVault } from '../lib/crypto';
-import { createBackup } from '../lib/backup';
+import type { createVault } from '../lib/crypto';
 import { repository } from '../lib/repository';
 import { downloadFile } from '../lib/utils';
 import { demoMode } from '../lib/backend';
@@ -15,7 +13,7 @@ export function VaultAccess({
   reload,
   epoch,
 }: {
-  state: VaultState;
+  state: VaultState | null;
   reload: () => Promise<void>;
   epoch: number;
 }) {
@@ -25,11 +23,14 @@ export function VaultAccess({
   const [recovering, setRecovering] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const { register, handleSubmit, reset } = useForm<{ credential: string; passphrase: string }>();
+  const form = useRef<HTMLFormElement>(null);
+  const reset = () => form.current?.reset();
   async function submit(values: { credential: string; passphrase: string }) {
+    if (!state) return;
     setBusy(true);
     setError('');
     try {
+      const { createVault, recoverVault, unlockVault } = await import('../lib/crypto');
       if (state.profile) {
         let key: CryptoKey;
         if (recovering) {
@@ -55,7 +56,7 @@ export function VaultAccess({
     }
   }
   async function finish() {
-    if (!pending || !confirmed || !backedUp) return;
+    if (!state || !pending || !confirmed || !backedUp) return;
     setBusy(true);
     setError('');
     try {
@@ -71,7 +72,9 @@ export function VaultAccess({
     }
   }
   async function initialBackup(profile: Profile, key: CryptoKey) {
+    if (!state) return;
     try {
+      const { createBackup } = await import('../lib/backup');
       const backup = await createBackup({ ...state, profile }, key);
       if (vaultMemory.get().epoch !== epoch) return;
       downloadFile('envharbor-initial.envharbor', JSON.stringify(backup));
@@ -96,11 +99,13 @@ export function VaultAccess({
         <h1>
           {pending
             ? 'Keep a way back in.'
-            : state.profile
-              ? recovering
-                ? 'Recover your vault.'
-                : 'Welcome to your harbor.'
-              : 'Create your personal vault.'}
+            : !state
+              ? 'Welcome to your harbor.'
+              : state.profile
+                ? recovering
+                  ? 'Recover your vault.'
+                  : 'Welcome to your harbor.'
+                : 'Create your personal vault.'}
         </h1>
         {pending ? (
           <>
@@ -135,9 +140,20 @@ export function VaultAccess({
             </Button>
           </>
         ) : (
-          <form onSubmit={handleSubmit(submit)}>
+          <form
+            ref={form}
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (busy) return;
+              const fields = new FormData(event.currentTarget);
+              void submit({
+                credential: String(fields.get('credential') ?? ''),
+                passphrase: String(fields.get('passphrase') ?? ''),
+              });
+            }}
+          >
             <p className="muted">
-              {state.profile
+              {!state || state.profile
                 ? 'Your account is verified. Unlock your encrypted data with your master passphrase.'
                 : 'Use a unique passphrase of at least 16 characters. It never leaves your browser.'}
             </p>
@@ -152,10 +168,11 @@ export function VaultAccess({
               {recovering ? 'Recovery key' : 'Master passphrase'}
               <input
                 type="password"
-                autoComplete={state.profile ? 'current-password' : 'new-password'}
-                {...register('credential', { required: true })}
+                autoComplete={!state ? 'off' : state.profile ? 'current-password' : 'new-password'}
+                disabled={!state || busy}
+                name="credential"
                 required
-                minLength={recovering ? undefined : state.profile ? undefined : 16}
+                minLength={!state || recovering || state.profile ? undefined : 16}
               />
             </label>
             {recovering && (
@@ -164,26 +181,31 @@ export function VaultAccess({
                 <input
                   type="password"
                   autoComplete="new-password"
-                  {...register('passphrase', { required: true, minLength: 16 })}
+                  name="passphrase"
                   minLength={16}
                   required
                 />
               </label>
             )}
-            <Button disabled={busy} type="submit">
+            <Button disabled={!state || busy} type="submit">
               <KeyRound size={16} />
-              {busy
-                ? 'Working securely…'
-                : state.profile
-                  ? recovering
-                    ? 'Recover and unlock'
-                    : 'Unlock vault'
-                  : 'Create vault'}
+              {!state
+                ? 'Loading vault…'
+                : busy
+                  ? 'Working securely…'
+                  : !state
+                    ? 'Welcome to your harbor.'
+                    : state.profile
+                      ? recovering
+                        ? 'Recover and unlock'
+                        : 'Unlock vault'
+                      : 'Create vault'}
             </Button>
-            {state.profile && (
+            {(!state || state.profile) && (
               <Button
                 type="button"
                 variant="ghost"
+                disabled={!state || busy}
                 onClick={() => {
                   setRecovering(!recovering);
                   reset();

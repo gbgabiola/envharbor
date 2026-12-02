@@ -9,7 +9,7 @@ export interface ComparisonDraft {
   sourceName?: string;
 }
 export const draftChanged = (draft: ComparisonDraft) =>
-  Boolean(draft.sourceName) ||
+  !draft.rows.some((row) => row.id === draft.baseline.id) ||
   draft.variable.value !== draft.baseline.value ||
   draft.variable.note !== draft.baseline.note;
 export function ComparisonEditor({
@@ -56,7 +56,7 @@ export function ComparisonEditor({
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          onSave();
+          if (!busy && changed) onSave();
         }}
       >
         <p className={'comparison-destination ' + (production ? 'comparison-production' : '')}>
@@ -109,7 +109,7 @@ export function ComparisonEditor({
           <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
             Cancel
           </Button>
-          <Button disabled={busy}>
+          <Button disabled={busy || !changed}>
             {busy
               ? 'Saving…'
               : draft.sourceName

@@ -210,3 +210,51 @@ test('edits compared destinations independently and reviews transfers on mobile'
   await expect(page.getByLabel('Value', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Unlock vault', exact: true })).toBeVisible();
 });
+
+test('disables unchanged and reverted edits, renames, comparisons, and imports', async ({
+  page,
+}) => {
+  await unlock(page);
+  const edit = page.getByRole('button', { name: 'Edit API_KEY', exact: true });
+  await expect(edit).toHaveAttribute('title', 'Edit API_KEY');
+  await edit.click();
+  const save = page.getByRole('button', { name: 'Save variable', exact: true });
+  await expect(save).toBeDisabled();
+  await page.getByLabel('Value', { exact: true }).fill('temporary-value');
+  await expect(save).toBeEnabled();
+  await page.getByLabel('Value', { exact: true }).fill('demo-only-not-a-real-secret');
+  await expect(save).toBeDisabled();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.getByRole('button', { name: 'Rename project', exact: true }).click();
+  const rename = page.getByRole('button', { name: 'Save changes', exact: true });
+  await expect(rename).toBeDisabled();
+  await page.getByLabel('Name', { exact: true }).fill('Caffeinawa renamed');
+  await expect(rename).toBeEnabled();
+  await page.getByLabel('Name', { exact: true }).fill(' Caffeinawa ');
+  await expect(rename).toBeDisabled();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.getByRole('button', { name: 'Compare environments', exact: true }).click();
+  await page.getByLabel('Show differences only').uncheck();
+  await page.getByRole('button', { name: 'Edit API_KEY in Development', exact: true }).click();
+  const compareSave = page.getByRole('button', { name: 'Save to Development', exact: true });
+  await expect(compareSave).toBeDisabled();
+  await page.getByLabel('Value', { exact: true }).fill('temporary-value');
+  await expect(compareSave).toBeEnabled();
+  await page.getByLabel('Value', { exact: true }).fill('demo-only-not-a-real-secret');
+  await expect(compareSave).toBeDisabled();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page
+    .getByRole('dialog', { name: 'Compare environments' })
+    .getByRole('button', { name: 'Close dialog' })
+    .click();
+  await page.getByRole('button', { name: 'Import .env', exact: true }).click();
+  await page.getByLabel('.env file').setInputFiles({
+    name: '.env',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('API_KEY=changed'),
+  });
+  const importButton = page.getByRole('button', { name: 'Import variables', exact: true });
+  await expect(importButton).toBeDisabled();
+  await page.getByLabel('Replace values for existing variable names').check();
+  await expect(importButton).toBeEnabled();
+});

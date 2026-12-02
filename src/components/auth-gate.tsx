@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Anchor, LogIn, ShieldCheck, RefreshCw } from 'lucide-react';
 import { api, BackendError, demoMode, signOut } from '../lib/backend';
 import { vaultMemory } from '../lib/vault-memory';
+import { preloadVault } from '../lib/vault-preload';
 import { Button } from './ui/button';
 
 interface Session {
@@ -14,12 +15,14 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<'loading' | 'signin' | 'mfa' | 'denied' | 'ready' | 'error'>(
     demoMode ? 'ready' : 'loading',
   );
+  const wasReady = useRef(false);
   const [session, setSession] = useState<Session | null>(null);
   const refresh = useCallback(async () => {
     try {
       const current = await api<Session | null>('session');
       if (!current) {
         vaultMemory.lock(false);
+        wasReady.current = false;
         setSession(null);
         setStatus('signin');
         return;
@@ -27,9 +30,12 @@ export function AuthGate({ children }: { children: ReactNode }) {
       setSession(current);
       const next = !current.owner ? 'denied' : !current.verified ? 'mfa' : 'ready';
       if (next !== 'ready') vaultMemory.lock(false);
+      if (next === 'ready' && !wasReady.current) preloadVault();
+      wasReady.current = next === 'ready';
       setStatus(next);
     } catch (error) {
       vaultMemory.lock(false);
+      wasReady.current = false;
       setSession(null);
       setStatus(error instanceof BackendError && error.status === 401 ? 'signin' : 'error');
     }

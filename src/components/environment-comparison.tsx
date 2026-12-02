@@ -164,7 +164,7 @@ export function EnvironmentComparison({
     }
   }
   async function save() {
-    if (!draft || busy || needsReload) return;
+    if (!draft || !draftChanged(draft) || busy || needsReload) return;
     const parsed = variableSchema.safeParse(draft.variable);
     if (!parsed.success) {
       setEditError('Enter a valid variable value and note.');

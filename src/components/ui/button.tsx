@@ -22,6 +22,7 @@ export function Button({
   variant,
   size,
   asChild = false,
+  title,
   ...props
 }: React.ComponentProps<'button'> & VariantProps<typeof buttonVariants> & { asChild?: boolean }) {
   const Comp = asChild ? Slot : 'button';
@@ -30,6 +31,7 @@ export function Button({
       data-slot="button"
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
+      title={title ?? (size === 'icon' ? props['aria-label'] : undefined)}
     />
   );
 }

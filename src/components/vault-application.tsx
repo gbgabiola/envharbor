@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect } from 'react';
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BrowserRouter } from 'react-router-dom';
-import { Anchor, LockKeyhole } from 'lucide-react';
+import { LockKeyhole } from 'lucide-react';
 
 import { VaultAccess } from './vault-access';
 const Console = lazy(() => import('./console').then((module) => ({ default: module.Console })));
@@ -33,13 +33,7 @@ function VaultSession({ epoch }: { epoch: number }) {
     const result = await refetch();
     if (result.error) throw result.error;
   }, [refetch]);
-  if (query.isPending)
-    return (
-      <div className="loading-page" role="status">
-        <Anchor size={30} />
-        <p>Opening your harbor…</p>
-      </div>
-    );
+  if (query.isPending) return <VaultAccess state={null} reload={reload} epoch={epoch} />;
   if (!query.data)
     return (
       <div className="loading-page">

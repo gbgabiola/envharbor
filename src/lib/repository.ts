@@ -1,4 +1,5 @@
 import { api, BackendError, demoMode } from './backend';
+import { takeVaultLoad } from './vault-preload';
 import { emptyState, vaultStateSchema, type VaultState, type Profile, type Cipher } from './models';
 
 let demoState = emptyState();
@@ -20,7 +21,7 @@ async function mutate(body: unknown) {
 }
 export const repository = {
   async load(): Promise<VaultState> {
-    return demoMode ? clone(demoState) : vaultStateSchema.parse(await api('vault'));
+    return demoMode ? clone(demoState) : vaultStateSchema.parse(await takeVaultLoad());
   },
   async create(profile: Profile) {
     if (!demoMode) return mutate({ action: 'create', profile });
