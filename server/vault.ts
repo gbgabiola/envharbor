@@ -1,3 +1,4 @@
+import { organizeService, lockService, lockEnvironmentService } from './organization';
 import { z } from 'zod';
 import {
   cipherSchema,
@@ -28,6 +29,15 @@ export const operationSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('rename'), table, id, name }).strict(),
   z.object({ action: z.literal('remove'), table, id }).strict(),
   z.object({ action: z.literal('save'), id, revision, payload: cipherSchema }).strict(),
+  z
+    .object({
+      action: z.literal('organize'),
+      service_id: id,
+      expected: z.array(z.object({ id, revision }).strict()).min(1).max(10000),
+      ids: z.array(id).min(1).max(10000),
+      variable: z.object({ id, revision, payload: cipherSchema }).strict().optional(),
+    })
+    .strict(),
   z
     .object({
       action: z.literal('restore'),
@@ -125,13 +135,16 @@ export async function vaultRequest(
           ]);
           break;
         case 'environments':
+          for (const serviceId of [...new Set(op.rows.map((row) => row.service_id))].sort())
+            await lockService(db, serviceId);
           for (const row of op.rows)
             await db.query(
-              'insert into environments(id,owner_id,service_id,name,payload) values($1,$2,$3,$4,$5)',
+              'insert into environments(id,owner_id,service_id,name,payload,sort_order) values($1,$2,$3,$4,$5,(select coalesce(max(sort_order)+1,0) from environments where service_id=$3))',
               [row.id, userId, row.service_id, row.name, JSON.stringify(row.payload)],
             );
           break;
         case 'rename':
+          if (op.table === 'environments') await lockEnvironmentService(db, op.id);
           rows = (
             await db.query('update ' + op.table + ' set name=$1 where id=$2 returning id', [
               op.name,
@@ -140,6 +153,7 @@ export async function vaultRequest(
           ).rows;
           break;
         case 'remove':
+          if (op.table === 'environments') await lockEnvironmentService(db, op.id);
           rows = (await db.query('delete from ' + op.table + ' where id=$1 returning id', [op.id]))
             .rows;
           break;
@@ -150,6 +164,9 @@ export async function vaultRequest(
               [JSON.stringify(op.payload), op.id, op.revision],
             )
           ).rows;
+          break;
+        case 'organize':
+          await organizeService(db, op);
           break;
         case 'restore':
           await db.query('select public.restore_vault($1,$2)', [

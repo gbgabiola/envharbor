@@ -1,2 +1,2 @@
 import type { PGlite } from '@electric-sql/pglite';
-export function createTestDatabase(): Promise<PGlite>;
+export function createTestDatabase(options?: { through?: string }): Promise<PGlite>;

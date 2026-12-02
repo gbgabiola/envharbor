@@ -5,6 +5,7 @@ import { Button } from './ui/button';
 import { Dialog } from './ui/dialog';
 import { vaultMemory } from '../lib/vault-memory';
 import { repository } from '../lib/repository';
+import { writeVariableSort } from '../lib/ordering';
 import { createBackup, prepareRestore, readBackup } from '../lib/backup';
 import { downloadFile, fileText } from '../lib/utils';
 import type { VaultState } from '../lib/models';
@@ -61,6 +62,8 @@ export function Backups({
       const prepared = await prepareRestore(bundle, state.profile!, vaultKey);
       vaultMemory.assert(vaultKey, epoch);
       await repository.restore(state.profile!.id, prepared);
+      vaultMemory.assert(vaultKey, epoch);
+      for (const environment of prepared.environments) writeVariableSort(environment.id, 'custom');
       setRestoreText('');
       setConfirmRestore(false);
       await reload();

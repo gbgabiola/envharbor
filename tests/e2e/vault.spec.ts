@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { readFile, mkdir } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
+import { readBackup } from '../../src/lib/backup';
 async function unlock(page: Page) {
   await page.goto('/');
   await page.getByLabel('Master passphrase', { exact: true }).fill('envharbor demo passphrase');
@@ -257,4 +258,199 @@ test('disables unchanged and reverted edits, renames, comparisons, and imports',
   await expect(importButton).toBeDisabled();
   await page.getByLabel('Replace values for existing variable names').check();
   await expect(importButton).toBeEnabled();
+});
+
+test('organizes tabs and variables with keyboard and pointer input and preserves backup order', async ({
+  page,
+}) => {
+  await unlock(page);
+  await page.getByRole('button', { name: 'Organize', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Organize environments and variables' }),
+  ).toBeVisible();
+  const save = page.getByRole('button', { name: 'Save order', exact: true });
+  await expect(save).toBeDisabled();
+  const handle = page.getByRole('button', { name: 'Reorder API_KEY', exact: true });
+  await handle.press('ArrowDown');
+  await expect(save).toBeEnabled();
+  await handle.press('ArrowUp');
+  await expect(save).toBeDisabled();
+  await page.getByRole('button', { name: 'Reorder Production', exact: true }).press('ArrowLeft');
+  const source = (await handle.boundingBox())!;
+  const target = (await page
+    .locator('.organize-variable-row')
+    .filter({ has: page.getByText('DATABASE_URL', { exact: true }) })
+    .boundingBox())!;
+  await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(target.x + 100, target.y + target.height / 2, { steps: 10 });
+  await page.mouse.up();
+  await expect(page.locator('.organize-variable-row code')).toHaveText([
+    'APP_URL',
+    'DATABASE_URL',
+    'API_KEY',
+  ]);
+  await mkdir('.local', { recursive: true });
+  await page.screenshot({ path: '.local/organize-desktop.png', fullPage: true });
+  await save.click();
+  await expect(page.getByRole('heading', { name: 'Environment variables' })).toBeVisible();
+  await expect(page.getByRole('tab')).toHaveText(['Development', 'Production', 'Staging']);
+  await expect(page.getByRole('tab', { name: 'Development', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(page.getByLabel('Sort variables')).toHaveValue('custom');
+  await expect(page.locator('.variable-row code')).toHaveText([
+    'APP_URL',
+    '••••••••••••••••',
+    'DATABASE_URL',
+    '••••••••••••••••',
+    'API_KEY',
+    '••••••••••••••••',
+  ]);
+  await page.getByRole('tab', { name: 'Staging', exact: true }).click();
+  await expect(page.getByLabel('Sort variables')).toHaveValue('name-asc');
+  await page.getByLabel('Sort variables').selectOption('custom');
+  await expect(page.locator('.variable-key code')).toHaveText([
+    'APP_URL',
+    'API_KEY',
+    'DATABASE_URL',
+  ]);
+  await page.getByRole('link', { name: 'Backups & recovery', exact: true }).click();
+  const downloaded = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download encrypted backup', exact: true }).click();
+  const backup = await downloaded;
+  const bundle = await readBackup(
+    await readFile((await backup.path())!, 'utf8'),
+    'envharbor demo passphrase',
+  );
+  const service = bundle.services.find((service) => service.name === 'Storefront')!;
+  const environments = bundle.environments.filter(
+    (environment) => environment.service_id === service.id,
+  );
+  expect(environments.map((environment) => environment.name)).toEqual([
+    'Development',
+    'Production',
+    'Staging',
+  ]);
+  expect(
+    environments
+      .find((environment) => environment.name === 'Development')!
+      .variables.map((row) => row.key),
+  ).toEqual(['APP_URL', 'DATABASE_URL', 'API_KEY']);
+  expect(
+    environments
+      .find((environment) => environment.name === 'Staging')!
+      .variables.map((row) => row.key),
+  ).toEqual(['APP_URL', 'API_KEY', 'DATABASE_URL']);
+  await page.getByRole('link', { name: 'Caffeinawa', exact: true }).click();
+  for (const project of ['Caffeinawa', 'Portfolio']) {
+    await expect(page.getByRole('heading', { name: project, exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Delete project', exact: true }).click();
+    await page.getByRole('button', { name: 'Delete permanently', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: 'Delete this item?' })).toHaveCount(0);
+  }
+  await page.getByRole('link', { name: 'Backups & recovery', exact: true }).click();
+  await page
+    .getByLabel('Encrypted backup file', { exact: true })
+    .setInputFiles((await backup.path())!);
+  await page
+    .getByLabel('Backup master passphrase', { exact: true })
+    .fill('envharbor demo passphrase');
+  await page.getByRole('button', { name: 'Review restore', exact: true }).click();
+  await page.getByRole('button', { name: 'Restore backup', exact: true }).click();
+  await expect(page.getByText('Backup restored securely.', { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Caffeinawa', exact: true }).click();
+  await expect(page.getByRole('tab')).toHaveText(['Development', 'Production', 'Staging']);
+  await expect(page.getByLabel('Sort variables')).toHaveValue('custom');
+  await expect(page.locator('.variable-key code')).toHaveText([
+    'APP_URL',
+    'DATABASE_URL',
+    'API_KEY',
+  ]);
+});
+
+test('supports touch move controls and clears unsaved organization across tabs on lock', async ({
+  page,
+  context,
+}) => {
+  await unlock(page);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.getByRole('button', { name: 'Organize', exact: true }).click();
+  const source = page.getByRole('button', { name: 'Reorder Development', exact: true });
+  await source.scrollIntoViewIfNeeded();
+  const start = (await source.boundingBox())!;
+  const end = (await page
+    .locator('.organize-environment')
+    .filter({ has: page.getByText('Production', { exact: true }) })
+    .boundingBox())!;
+  await source.dispatchEvent('pointerdown', {
+    pointerId: 7,
+    pointerType: 'touch',
+    isPrimary: true,
+    button: 0,
+    clientX: start.x + start.width / 2,
+    clientY: start.y + start.height / 2,
+  });
+  await page.dispatchEvent('body', 'pointermove', {
+    pointerId: 7,
+    pointerType: 'touch',
+    isPrimary: true,
+    clientX: end.x + end.width / 2,
+    clientY: end.y + end.height / 2,
+  });
+  await page.dispatchEvent('body', 'pointerup', {
+    pointerId: 7,
+    pointerType: 'touch',
+    isPrimary: true,
+    button: 0,
+    clientX: end.x + end.width / 2,
+    clientY: end.y + end.height / 2,
+  });
+  await expect(page.locator('.organize-environment > span:not(.order-handle-wrap)')).toHaveText([
+    'Staging',
+    'Production',
+    'Development',
+  ]);
+  await expect(page.getByRole('heading', { name: 'Variables in Development' })).toBeVisible();
+  const grip = page.getByRole('button', { name: 'Reorder API_KEY', exact: true });
+  await grip.click();
+  await page
+    .getByRole('group', { name: 'Move API_KEY', exact: true })
+    .getByRole('button', { name: 'Move to end', exact: true })
+    .click();
+  await expect(page.locator('.organize-variable-row code')).toHaveText([
+    'APP_URL',
+    'DATABASE_URL',
+    'API_KEY',
+  ]);
+  await page.screenshot({ path: '.local/organize-mobile.png', fullPage: true });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.getByRole('button', { name: 'Keep organizing', exact: true }).click();
+  const second = await context.newPage();
+  await unlock(second);
+  await second.getByRole('button', { name: 'Lock vault', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Organize environments and variables' }),
+  ).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Unlock vault', exact: true })).toBeVisible();
+});
+
+test('keeps the order draft when browser history changes and confirms discard', async ({
+  page,
+}) => {
+  await unlock(page);
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await page.getByRole('link', { name: 'Caffeinawa', exact: true }).click();
+  await page.getByRole('button', { name: 'Organize', exact: true }).click();
+  await page.getByRole('button', { name: 'Reorder API_KEY', exact: true }).press('ArrowDown');
+  await expect(page.locator('aside.sidebar')).toHaveAttribute('inert', '');
+  await page.goBack();
+  await expect(
+    page.getByRole('heading', { name: 'Organize environments and variables' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.getByRole('button', { name: 'Discard changes', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
 });
