@@ -451,6 +451,7 @@ export function Console({
                           vaultId={state.profile!.id}
                           vaultKey={vaultKey}
                           epoch={epoch}
+                          reload={reload}
                           onClose={() => setComparing(false)}
                         />
                       )}

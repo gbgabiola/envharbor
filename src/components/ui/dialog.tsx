@@ -9,6 +9,8 @@ export function Dialog({
   onOpenChange,
   children,
   drawer = false,
+  wide = false,
+  closeDisabled = false,
 }: {
   title: string;
   description?: string;
@@ -16,12 +18,22 @@ export function Dialog({
   onOpenChange: (open: boolean) => void;
   children: ReactNode;
   drawer?: boolean;
+  wide?: boolean;
+  closeDisabled?: boolean;
 }) {
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="dialog-overlay" />
-        <DialogPrimitive.Content className={drawer ? 'dialog-content drawer' : 'dialog-content'}>
+        <DialogPrimitive.Content
+          className={
+            drawer
+              ? 'dialog-content drawer'
+              : wide
+                ? 'dialog-content dialog-wide'
+                : 'dialog-content'
+          }
+        >
           <div className="dialog-heading">
             <div>
               <DialogPrimitive.Title>{title}</DialogPrimitive.Title>
@@ -30,7 +42,12 @@ export function Dialog({
               </DialogPrimitive.Description>
             </div>
             <DialogPrimitive.Close asChild>
-              <Button variant="ghost" size="icon" aria-label="Close dialog">
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Close dialog"
+                disabled={closeDisabled}
+              >
                 <X size={18} />
               </Button>
             </DialogPrimitive.Close>

@@ -1233,3 +1233,69 @@ form p {
   gap: 0.5rem;
   padding-top: 1rem;
 }
+
+.dialog-content.dialog-wide {
+  width: min(96vw, 1100px);
+}
+.comparison-value {
+  display: grid;
+  gap: 0.65rem;
+  min-width: 0;
+}
+.comparison-secret {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 12rem;
+  overflow: auto;
+}
+.comparison-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.comparison-production {
+  color: var(--danger);
+}
+.comparison-destination {
+  border-left: 3px solid currentColor;
+  padding: 0.6rem;
+  background: var(--hover);
+}
+.comparison-editor-table th:nth-child(1) {
+  width: 16%;
+}
+.comparison-editor-table th:nth-child(2) {
+  width: 18%;
+}
+@media (max-width: 700px) {
+  .comparison-editor-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .comparison-editor-table tbody,
+  .comparison-editor-table tr,
+  .comparison-editor-table td {
+    display: block;
+    width: 100%;
+  }
+  .comparison-editor-table tr {
+    border-bottom: 2px solid var(--border);
+    padding-block: 0.6rem;
+  }
+  .comparison-editor-table td {
+    border: 0;
+  }
+}
+
+.comparison-save-actions {
+  position: sticky;
+  bottom: 0;
+  background: var(--surface);
+  padding-block: 0.8rem;
+  border-top: 1px solid var(--border);
+  z-index: 1;
+}

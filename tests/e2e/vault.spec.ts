@@ -147,3 +147,66 @@ test('compares environments without exposing values and closes across tabs when 
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Unlock vault', exact: true })).toBeVisible();
 });
+
+test('edits compared destinations independently and reviews transfers on mobile', async ({
+  page,
+  context,
+}) => {
+  await unlock(page);
+  await page.getByRole('button', { name: 'Compare environments', exact: true }).click();
+  const comparison = page.getByRole('dialog', { name: 'Compare environments', exact: true });
+  await comparison.getByLabel('Show differences only').uncheck();
+  await comparison.getByLabel('Second environment').selectOption({ label: 'Production' });
+  await comparison
+    .getByRole('button', { name: 'Reveal API_KEY in Development', exact: true })
+    .click();
+  await expect(comparison.getByText('demo-only-not-a-real-secret', { exact: true })).toHaveCount(1);
+  await comparison.getByRole('button', { name: 'Edit API_KEY in Production', exact: true }).click();
+  let editor = page.getByRole('dialog', { name: 'Edit API_KEY in Production', exact: true });
+  await editor.getByLabel('Value', { exact: true }).fill('synthetic-compared-production');
+  await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.getByRole('button', { name: 'Keep editing', exact: true }).click();
+  await expect(editor.getByLabel('Value', { exact: true })).toHaveValue(
+    'synthetic-compared-production',
+  );
+  await editor.getByRole('button', { name: 'Save to Production', exact: true }).click();
+  await expect(editor).toHaveCount(0);
+  await expect(comparison.getByText('Saved API_KEY in Production.', { exact: true })).toBeVisible();
+  await comparison
+    .getByRole('button', { name: 'Reveal API_KEY in Production', exact: true })
+    .click();
+  await expect(
+    comparison.getByText('synthetic-compared-production', { exact: true }),
+  ).toBeVisible();
+  await comparison
+    .getByRole('button', { name: 'Reveal API_KEY in Development', exact: true })
+    .click();
+  await expect(comparison.getByText('demo-only-not-a-real-secret', { exact: true })).toBeVisible();
+  await page.screenshot({ path: '.local/comparison-editor-desktop.png', fullPage: true });
+  await comparison
+    .getByRole('button', { name: 'Copy API_KEY from Development to Production', exact: true })
+    .click();
+  editor = page.getByRole('dialog', { name: 'Edit API_KEY in Production', exact: true });
+  await expect(editor.getByLabel('Value', { exact: true })).toHaveValue(
+    'demo-only-not-a-real-secret',
+  );
+  await page.setViewportSize({ width: 375, height: 812 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: '.local/comparison-edit-mobile.png', fullPage: true });
+  await editor.getByRole('button', { name: 'Review copy to Production', exact: true }).click();
+  await expect(
+    page.getByRole('dialog', { name: 'Copy API_KEY to Production?', exact: true }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Confirm copy to Production', exact: true }).click();
+  await expect(editor).toHaveCount(0);
+  await expect(comparison.getByText('Same value and note', { exact: true })).toHaveCount(3);
+  await page.screenshot({ path: '.local/comparison-editor-mobile.png', fullPage: true });
+  await comparison.getByRole('button', { name: 'Edit API_KEY in Production', exact: true }).click();
+  await page.getByLabel('Value', { exact: true }).fill('synthetic-unsaved-draft');
+  const second = await context.newPage();
+  await unlock(second);
+  await second.getByRole('button', { name: 'Lock vault', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByLabel('Value', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Unlock vault', exact: true })).toBeVisible();
+});
