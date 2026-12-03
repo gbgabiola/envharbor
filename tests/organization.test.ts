@@ -226,3 +226,98 @@ it('restores environment order from a format-one backup array', async () => {
   });
   expect((await snapshot()).map((row) => row.id)).toEqual([stage, dev]);
 });
+
+const projectTwo = '20000000-0000-4000-8000-000000000002';
+async function projectIds() {
+  return (
+    await db.query<{ state: { projects: { id: string }[] } }>(
+      'select public.vault_snapshot() as state',
+    )
+  ).rows[0].state.projects.map((row) => row.id);
+}
+async function secondProject() {
+  await vaultRequest(client, owner, owner + '-verified', {
+    action: 'project',
+    id: projectTwo,
+    vault_id: vault,
+    name: 'Second',
+  });
+}
+function orderProjects(expected: string[], ids: string[], user = owner, level = 'verified') {
+  return vaultRequest(client, user, user + '-' + level, {
+    action: 'organize-projects',
+    vaultId: vault,
+    expected,
+    ids,
+  });
+}
+it('saves project order without changing encrypted collections and appends old-client inserts', async () => {
+  await secondProject();
+  const before = await snapshot();
+  await orderProjects([project, projectTwo], [projectTwo, project]);
+  expect(await projectIds()).toEqual([projectTwo, project]);
+  expect(await snapshot()).toEqual(before);
+  const third = '20000000-0000-4000-8000-000000000003';
+  await db.query("insert into projects(id,owner_id,vault_id,name) values($1,$2,$3,'Third')", [
+    third,
+    owner,
+    vault,
+  ]);
+  expect(await projectIds()).toEqual([projectTwo, project, third]);
+});
+it('rejects stale project order, incomplete membership, duplicates and foreign projects atomically', async () => {
+  await secondProject();
+  for (const [expected, ids] of [
+    [
+      [projectTwo, project],
+      [project, projectTwo],
+    ],
+    [[project], [project]],
+    [
+      [project, projectTwo],
+      [project, project],
+    ],
+    [
+      [project, projectTwo],
+      [project, foreign],
+    ],
+  ])
+    await expect(orderProjects(expected, ids)).rejects.toMatchObject({ status: 409 });
+  expect(await projectIds()).toEqual([project, projectTwo]);
+  await orderProjects([project, projectTwo], [projectTwo, project]);
+  await expect(orderProjects([project, projectTwo], [projectTwo, project])).rejects.toMatchObject({
+    status: 409,
+  });
+});
+it('requires owner access and MFA for direct project organization requests', async () => {
+  await secondProject();
+  for (const [user, level] of [
+    [stranger, 'verified'],
+    [owner, 'unverified'],
+  ])
+    await expect(
+      orderProjects([project, projectTwo], [projectTwo, project], user, level),
+    ).rejects.toMatchObject({ status: 403 });
+  await actor();
+  expect(await projectIds()).toEqual([project, projectTwo]);
+});
+it('restores project array order without changing the backup contract', async () => {
+  await vaultRequest(client, owner, owner + '-verified', {
+    action: 'remove',
+    table: 'projects',
+    id: project,
+  });
+  await vaultRequest(client, owner, owner + '-verified', {
+    action: 'restore',
+    vaultId: vault,
+    content: {
+      projects: [
+        { id: projectTwo, vault_id: vault, name: 'Second' },
+        { id: project, vault_id: vault, name: 'First' },
+      ],
+      services: [],
+      environments: [],
+    },
+  });
+  expect(await projectIds()).toEqual([projectTwo, project]);
+});
