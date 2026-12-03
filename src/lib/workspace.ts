@@ -85,9 +85,7 @@ export async function snapshotFingerprint(state: VaultState): Promise<string> {
     vault: state.profile?.id,
     revision: state.vaultRevision,
     projects: state.projects.map((project) => [project.id, project.name]),
-    services: [...state.services]
-      .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
-      .map((service) => [service.id, service.project_id, service.name]),
+    services: state.services.map((service) => [service.id, service.project_id, service.name]),
     environments: state.environments.map((environment) => [
       environment.id,
       environment.service_id,

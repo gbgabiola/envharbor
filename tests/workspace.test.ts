@@ -95,3 +95,13 @@ it('fingerprints metadata order and encrypted revisions without examining payloa
     }),
   ).toBe(original);
 });
+
+it('marks a service order change as requiring a new backup', async () => {
+  const next = {
+    ...state,
+    services: [...state.services, { id: 'other', project_id: 'p', name: 'Worker' }],
+  };
+  expect(await snapshotFingerprint({ ...next, services: [...next.services].reverse() })).not.toBe(
+    await snapshotFingerprint(next),
+  );
+});

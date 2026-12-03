@@ -31,6 +31,7 @@ import { Empty } from './empty';
 import { Variables } from './variables';
 import { EnvironmentOrganizer } from './environment-organizer';
 import { ProjectLibrary } from './project-library';
+import { ServiceOrganizer } from './service-organizer';
 import { ProjectOrganizer } from './project-organizer';
 import { BackupReminder } from './backup-reminder';
 import {
@@ -45,7 +46,7 @@ import { vaultMemory } from '../lib/vault-memory';
 import { repository } from '../lib/repository';
 import { encryptVariables } from '../lib/crypto';
 import { demoMode, signOut } from '../lib/backend';
-import type { VaultState, Environment, Project } from '../lib/models';
+import type { VaultState, Environment, Project, Service } from '../lib/models';
 type EntityTable = 'projects' | 'services' | 'environments';
 type EntityDialog = { table: EntityTable; parentId: string; id?: string; name?: string };
 export function Console({
@@ -66,6 +67,11 @@ export function Console({
   const [serviceId, setServiceId] = useState(initial?.serviceId ?? '');
   const [environmentId, setEnvironmentId] = useState(initial?.environmentId ?? '');
   const [organizingProjects, setOrganizingProjects] = useState<Project[] | null>(null);
+  const [organizingServices, setOrganizingServices] = useState<{
+    projectId: string;
+    projectName: string;
+    services: Service[];
+  } | null>(null);
   const [mobileNav, setMobileNav] = useState(false);
   const [comparing, setComparing] = useState(false);
   const [organizing, setOrganizing] = useState<{
@@ -319,7 +325,10 @@ export function Console({
   );
   return (
     <div className="app-shell">
-      <aside className="sidebar" inert={!!organizing || !!organizingProjects}>
+      <aside
+        className="sidebar"
+        inert={!!organizing || !!organizingProjects || !!organizingServices}
+      >
         {navigation}
       </aside>
       <Dialog title="Navigation" open={mobileNav} onOpenChange={setMobileNav}>
@@ -333,7 +342,7 @@ export function Console({
               variant="ghost"
               size="icon"
               aria-label="Open navigation"
-              disabled={!!organizing || !!organizingProjects}
+              disabled={!!organizing || !!organizingProjects || !!organizingServices}
               onClick={() => setMobileNav(true)}
             >
               <Menu size={20} />
@@ -393,10 +402,20 @@ export function Console({
               </Button>
             </div>
           )}
-          {!organizing && !organizingProjects && ['/', '/projects'].includes(location.pathname) && (
-            <BackupReminder state={state} />
-          )}
-          {organizingProjects ? (
+          {!organizing &&
+            !organizingProjects &&
+            !organizingServices &&
+            ['/', '/projects'].includes(location.pathname) && <BackupReminder state={state} />}
+          {organizingServices ? (
+            <ServiceOrganizer
+              {...organizingServices}
+              vaultKey={vaultKey}
+              epoch={epoch}
+              reload={reload}
+              notify={setNotice}
+              onClose={() => setOrganizingServices(null)}
+            />
+          ) : organizingProjects ? (
             <ProjectOrganizer
               projects={organizingProjects}
               vaultId={state.profile!.id}
@@ -436,6 +455,24 @@ export function Console({
                         </div>
                         {project && (
                           <div className="heading-actions">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              disabled={services.length < 2}
+                              title={
+                                services.length < 2 ? 'Add a second service to organize' : undefined
+                              }
+                              onClick={() =>
+                                setOrganizingServices({
+                                  projectId: project.id,
+                                  projectName: project.name,
+                                  services: [...services],
+                                })
+                              }
+                            >
+                              <GripVertical size={15} />
+                              Organize services
+                            </Button>
                             <Button
                               variant="outline"
                               size="sm"
