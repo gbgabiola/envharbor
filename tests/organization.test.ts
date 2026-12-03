@@ -321,3 +321,114 @@ it('restores project array order without changing the backup contract', async ()
   });
   expect(await projectIds()).toEqual([projectTwo, project]);
 });
+
+async function serviceIds() {
+  return (
+    await db.query<{ state: { services: { id: string; project_id: string }[] } }>(
+      'select public.vault_snapshot() as state',
+    )
+  ).rows[0].state.services
+    .filter((row) => row.project_id === project)
+    .map((row) => row.id);
+}
+function orderServices(expected: string[], ids: string[], user = owner, level = 'verified') {
+  return vaultRequest(client, user, user + '-' + level, {
+    action: 'organize-services',
+    projectId: project,
+    expected,
+    ids,
+  });
+}
+it('orders services within their project and appends old-client service inserts without changing ciphertext', async () => {
+  const before = await snapshot();
+  await orderServices([service, otherService], [otherService, service]);
+  expect(await serviceIds()).toEqual([otherService, service]);
+  expect(await snapshot()).toEqual(before);
+  const third = '30000000-0000-4000-8000-000000000003';
+  await db.query("insert into services(id,owner_id,project_id,name) values($1,$2,$3,'Third')", [
+    third,
+    owner,
+    project,
+  ]);
+  expect(await serviceIds()).toEqual([otherService, service, third]);
+});
+it('rejects stale, incomplete and duplicate service orders without partial changes', async () => {
+  for (const [expected, ids] of [
+    [
+      [otherService, service],
+      [service, otherService],
+    ],
+    [[service], [service]],
+    [
+      [service, otherService],
+      [service, service],
+    ],
+  ])
+    await expect(orderServices(expected, ids)).rejects.toMatchObject({ status: 409 });
+  expect(await serviceIds()).toEqual([service, otherService]);
+  await orderServices([service, otherService], [otherService, service]);
+  await expect(
+    orderServices([service, otherService], [otherService, service]),
+  ).rejects.toMatchObject({ status: 409 });
+});
+it('rejects services from another project and owner sessions without verified MFA', async () => {
+  await secondProject();
+  const foreignService = '30000000-0000-4000-8000-000000000009';
+  await vaultRequest(client, owner, owner + '-verified', {
+    action: 'service',
+    id: foreignService,
+    project_id: projectTwo,
+    name: 'Foreign',
+  });
+  await expect(
+    orderServices([service, otherService], [service, foreignService]),
+  ).rejects.toMatchObject({ status: 409 });
+  for (const [user, level] of [
+    [stranger, 'verified'],
+    [owner, 'unverified'],
+  ])
+    await expect(
+      orderServices([service, otherService], [otherService, service], user, level),
+    ).rejects.toMatchObject({ status: 403 });
+  await actor();
+  expect(await serviceIds()).toEqual([service, otherService]);
+});
+it('rolls back the whole service order if a later write fails', async () => {
+  let updates = 0;
+  const failing: SqlClient = {
+    async query<T extends Record<string, unknown>>(sql: string, values?: unknown[]) {
+      if (sql.startsWith('update public.services') && ++updates === 2)
+        throw new Error('Synthetic write failure');
+      return client.query<T>(sql, values);
+    },
+  };
+  await expect(
+    vaultRequest(failing, owner, owner + '-verified', {
+      action: 'organize-services',
+      projectId: project,
+      expected: [service, otherService],
+      ids: [otherService, service],
+    }),
+  ).rejects.toThrow('Synthetic write failure');
+  expect(await serviceIds()).toEqual([service, otherService]);
+});
+it('restores the service array order from existing backup format data', async () => {
+  await vaultRequest(client, owner, owner + '-verified', {
+    action: 'remove',
+    table: 'projects',
+    id: project,
+  });
+  await vaultRequest(client, owner, owner + '-verified', {
+    action: 'restore',
+    vaultId: vault,
+    content: {
+      projects: [{ id: project, vault_id: vault, name: 'Project' }],
+      services: [
+        { id: otherService, project_id: project, name: 'Second' },
+        { id: service, project_id: project, name: 'First' },
+      ],
+      environments: [],
+    },
+  });
+  expect(await serviceIds()).toEqual([otherService, service]);
+});
