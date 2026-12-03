@@ -575,3 +575,112 @@ test('creates an empty project from the library and opens its new service and en
     page.getByRole('heading', { name: 'Environment variables', exact: true }),
   ).toBeVisible();
 });
+
+async function addSyntheticServices(page: Page) {
+  for (const name of ['API', 'Worker']) {
+    await page.getByRole('button', { name: 'Add service', exact: true }).first().click();
+    await page.getByRole('dialog').getByLabel('Name', { exact: true }).fill(name);
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Create service', exact: true })
+      .click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  }
+  await page.getByRole('link', { name: 'Storefront', exact: true }).click();
+}
+test('organizes services with dragging and preserves selection and encrypted backup restore order', async ({
+  page,
+}) => {
+  await unlock(page);
+  await expect(page.getByRole('button', { name: 'Organize services', exact: true })).toBeDisabled();
+  await addSyntheticServices(page);
+  await page.getByRole('tab', { name: 'Production', exact: true }).click();
+  await page.getByRole('button', { name: 'Organize services', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Save order', exact: true })).toBeDisabled();
+  const source = page.getByRole('button', { name: 'Reorder Storefront', exact: true });
+  const start = (await source.boundingBox())!,
+    end = (await page.locator('[data-order-group="services"]').last().boundingBox())!;
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(end.x + end.width / 2, end.y + end.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await expect(page.locator('[data-order-group="services"] strong')).toHaveText([
+    'API',
+    'Worker',
+    'Storefront',
+  ]);
+  await page.getByRole('button', { name: 'Save order', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Environment variables', exact: true }),
+  ).toBeVisible();
+  await expect(page.locator('.service-nav a')).toHaveText(['API', 'Worker', 'Storefront']);
+  await expect(page.getByRole('tab', { name: 'Production', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await page.getByRole('link', { name: 'Backups & recovery', exact: true }).click();
+  const downloaded = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download encrypted backup', exact: true }).click();
+  const backup = await downloaded,
+    bundle = await readBackup(
+      await readFile((await backup.path())!, 'utf8'),
+      'envharbor demo passphrase',
+    );
+  expect(bundle.services.map((service) => service.name)).toEqual(['API', 'Worker', 'Storefront']);
+  for (const project of ['Caffeinawa', 'Portfolio']) {
+    await page.getByRole('link', { name: project, exact: true }).click();
+    await page.getByRole('button', { name: 'Delete project', exact: true }).click();
+    await page.getByRole('button', { name: 'Delete permanently', exact: true }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  }
+  await page.getByRole('link', { name: 'Backups & recovery', exact: true }).click();
+  await page
+    .getByLabel('Encrypted backup file', { exact: true })
+    .setInputFiles((await backup.path())!);
+  await page
+    .getByLabel('Backup master passphrase', { exact: true })
+    .fill('envharbor demo passphrase');
+  await page.getByRole('button', { name: 'Review restore', exact: true }).click();
+  await page.getByRole('button', { name: 'Restore backup', exact: true }).click();
+  await expect(page.getByText('Backup restored securely.', { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Caffeinawa', exact: true }).click();
+  await expect(page.locator('.service-nav a')).toHaveText(['API', 'Worker', 'Storefront']);
+});
+test('supports mobile service move controls, preserves history drafts, and clears them across tabs on lock', async ({
+  page,
+  context,
+}) => {
+  await unlock(page);
+  await addSyntheticServices(page);
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await page.getByRole('link', { name: 'Caffeinawa', exact: true }).click();
+  await page.getByRole('button', { name: 'Organize services', exact: true }).click();
+  await page.setViewportSize({ width: 375, height: 812 });
+  const handle = page.getByRole('button', { name: 'Reorder Storefront', exact: true });
+  await handle.click();
+  await page
+    .getByRole('group', { name: 'Move Storefront', exact: true })
+    .getByRole('button', { name: 'Move to end', exact: true })
+    .click();
+  await expect(page.locator('[data-order-group="services"] strong')).toHaveText([
+    'API',
+    'Worker',
+    'Storefront',
+  ]);
+  await handle.press('Home');
+  await expect(page.getByRole('button', { name: 'Save order', exact: true })).toBeDisabled();
+  await handle.press('End');
+  await page.screenshot({ path: '.local/service-organizer-mobile.png', fullPage: true });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Organize services', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.getByRole('button', { name: 'Keep organizing', exact: true }).click();
+  const second = await context.newPage();
+  await unlock(second);
+  await second.getByRole('button', { name: 'Lock vault', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Organize services', exact: true })).toHaveCount(
+    0,
+  );
+  await expect(page.getByRole('button', { name: 'Unlock vault', exact: true })).toBeVisible();
+});
