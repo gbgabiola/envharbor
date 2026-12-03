@@ -19,7 +19,7 @@ export function ReorderHandle({
 }) {
   const [open, setOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
-  const root = useRef<HTMLSpanElement>(null);
+  const root = useRef<HTMLDivElement>(null);
   const cleanup = useRef<(() => void) | null>(null);
   const suppressClick = useRef(false);
   const menuId = useId();
@@ -49,7 +49,7 @@ export function ReorderHandle({
     if (!disabled) onMove(id, destination);
   }
   return (
-    <span
+    <div
       className="order-handle-wrap"
       ref={root}
       onBlur={(event) => {
@@ -75,6 +75,7 @@ export function ReorderHandle({
           setOpen(!open);
         }}
         onKeyDown={(event) => {
+          if (event.altKey || event.ctrlKey || event.metaKey) return;
           const offset =
             event.key === 'ArrowUp' || event.key === 'ArrowLeft'
               ? -1
@@ -219,6 +220,6 @@ export function ReorderHandle({
           </Button>
         </div>
       )}
-    </span>
+    </div>
   );
 }

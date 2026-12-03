@@ -6,6 +6,8 @@ async function unlock(page: Page) {
   await page.goto('/');
   await page.getByLabel('Master passphrase', { exact: true }).fill('envharbor demo passphrase');
   await page.getByRole('button', { name: 'Unlock vault', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Project Library', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Open Caffeinawa', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Environment variables' })).toBeVisible();
 }
 test('edits, searches, imports and explicitly exports variables', async ({ page }) => {
@@ -345,6 +347,8 @@ test('organizes tabs and variables with keyboard and pointer input and preserves
   ).toEqual(['APP_URL', 'API_KEY', 'DATABASE_URL']);
   await page.getByRole('link', { name: 'Caffeinawa', exact: true }).click();
   for (const project of ['Caffeinawa', 'Portfolio']) {
+    if (project === 'Portfolio')
+      await page.getByRole('button', { name: 'Open Portfolio', exact: true }).click();
     await expect(page.getByRole('heading', { name: project, exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Delete project', exact: true }).click();
     await page.getByRole('button', { name: 'Delete permanently', exact: true }).click();
@@ -453,4 +457,121 @@ test('keeps the order draft when browser history changes and confirms discard', 
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await page.getByRole('button', { name: 'Discard changes', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
+});
+
+test('opens the library first, remembers a workspace, and organizes projects without changing selection', async ({
+  page,
+}) => {
+  await unlock(page);
+  await page.getByRole('tab', { name: 'Production', exact: true }).click();
+  await page.getByRole('button', { name: 'Lock vault', exact: true }).click();
+  await page.getByLabel('Master passphrase', { exact: true }).fill('envharbor demo passphrase');
+  await page.getByRole('button', { name: 'Unlock vault', exact: true }).click();
+  await expect(page.getByRole('tab', { name: 'Production', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(page.getByRole('button', { name: 'Reorder Caffeinawa', exact: true })).toHaveCount(
+    0,
+  );
+  await page.getByRole('link', { name: 'Project Library', exact: true }).click();
+  await page.screenshot({ path: '.local/project-library.png', fullPage: true });
+  await page.getByRole('button', { name: 'Organize projects', exact: true }).last().click();
+  await expect(page.getByRole('button', { name: 'Save order', exact: true })).toBeDisabled();
+  await page.getByRole('button', { name: 'Reorder Caffeinawa', exact: true }).press('End');
+  await expect(page.locator('.organize-project-row strong')).toHaveText([
+    'Portfolio',
+    'Caffeinawa',
+  ]);
+  await page.getByRole('button', { name: 'Save order', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Project Library', exact: true })).toBeVisible();
+  await expect(page.locator('.project-library-item strong')).toHaveText([
+    'Portfolio',
+    'Caffeinawa',
+  ]);
+  await expect(page.locator('.project-link span')).toHaveText(['Portfolio', 'Caffeinawa']);
+  await page.getByRole('button', { name: 'Open Caffeinawa', exact: true }).click();
+  await expect(page.getByRole('tab', { name: 'Production', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await page.getByRole('link', { name: 'Backups & recovery', exact: true }).click();
+  const downloaded = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download encrypted backup', exact: true }).click();
+  const backup = await downloaded;
+  const bundle = await readBackup(
+    await readFile((await backup.path())!, 'utf8'),
+    'envharbor demo passphrase',
+  );
+  expect(bundle.projects.map((project) => project.name)).toEqual(['Portfolio', 'Caffeinawa']);
+  await page.getByRole('link', { name: 'Caffeinawa', exact: true }).click();
+  await expect(page.getByLabel('Backup reminder')).toHaveCount(0);
+  await page.reload();
+  await page.getByLabel('Master passphrase', { exact: true }).fill('envharbor demo passphrase');
+  await page.getByRole('button', { name: 'Unlock vault', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Project Library', exact: true })).toBeVisible();
+});
+test('drags projects on desktop and supports mobile move controls with discard confirmation', async ({
+  page,
+}) => {
+  await unlock(page);
+  await page.getByRole('button', { name: 'Organize projects', exact: true }).click();
+  const handle = page.getByRole('button', { name: 'Reorder Caffeinawa', exact: true });
+  const start = (await handle.boundingBox())!,
+    end = (await page.locator('.organize-project-row').last().boundingBox())!;
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(end.x + end.width / 2, end.y + end.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await expect(page.locator('.organize-project-row strong')).toHaveText([
+    'Portfolio',
+    'Caffeinawa',
+  ]);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await handle.click();
+  await page
+    .getByRole('group', { name: 'Move Caffeinawa', exact: true })
+    .getByRole('button', { name: 'Move to start', exact: true })
+    .click();
+  await expect(page.getByRole('button', { name: 'Save order', exact: true })).toBeDisabled();
+  await handle.press('End');
+  await page.screenshot({ path: '.local/project-organizer-mobile.png', fullPage: true });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.getByRole('button', { name: 'Discard changes', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Environment variables', exact: true }),
+  ).toBeVisible();
+});
+
+test('creates an empty project from the library and opens its new service and environments', async ({
+  page,
+}) => {
+  await unlock(page);
+  await page.getByRole('link', { name: 'Project Library', exact: true }).click();
+  await page.getByRole('button', { name: 'Create project', exact: true }).click();
+  await page.getByRole('dialog').getByLabel('Name', { exact: true }).fill('Synthetic new project');
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Create project', exact: true })
+    .click();
+  await expect(
+    page.getByRole('heading', { name: 'Synthetic new project', exact: true }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Add service', exact: true }).last().click();
+  await page.getByRole('dialog').getByLabel('Name', { exact: true }).fill('API');
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Create service', exact: true })
+    .click();
+  await expect(page.getByText('Give this service an environment.', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Create suggested environments', exact: true }).click();
+  await expect(page.getByRole('tab')).toHaveText(['Development', 'Staging', 'Production']);
+  await expect(page.getByRole('tab', { name: 'Development', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(
+    page.getByRole('heading', { name: 'Environment variables', exact: true }),
+  ).toBeVisible();
 });

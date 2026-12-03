@@ -80,6 +80,20 @@ export const repository = {
     row.revision++;
     row.updated_at = new Date().toISOString();
   },
+  async organizeProjects(vaultId: string, expected: string[], ids: string[]) {
+    if (!demoMode) return mutate({ action: 'organize-projects', vaultId, expected, ids });
+    const current = demoState.projects;
+    if (
+      demoState.profile?.id !== vaultId ||
+      current.length !== expected.length ||
+      current.length !== ids.length ||
+      new Set(ids).size !== current.length ||
+      current.some((row, index) => row.id !== expected[index]) ||
+      ids.some((id) => !expected.includes(id))
+    )
+      throw new ConflictError();
+    demoState.projects = ids.map((id) => current.find((row) => row.id === id)!);
+  },
   async organize(change: OrganizationChange) {
     if (!demoMode) return mutate({ action: 'organize', ...change });
     const current = demoState.environments.filter((row) => row.service_id === change.service_id);

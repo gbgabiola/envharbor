@@ -69,3 +69,49 @@ test('loads and unlocks the production bundle without eval under the deployed CS
   expect(violations).toEqual([]);
   expect(errors).toEqual([]);
 });
+
+test('restores a valid workspace across a full reload and returns deleted selections to the library', async ({
+  page,
+}) => {
+  const created = await createVault('synthetic workspace passphrase');
+  const project = crypto.randomUUID(),
+    service = crypto.randomUUID();
+  const state = {
+    ...emptyState(),
+    profile: created.profile,
+    projects: [{ id: project, vault_id: created.profile.id, name: 'Synthetic project' }],
+    services: [{ id: service, project_id: project, name: 'API' }],
+    environments: [],
+  };
+  await page.route('**/api/session', (route) =>
+    route.fulfill({
+      json: { userId: 'synthetic-owner', owner: true, enrolled: true, verified: true },
+    }),
+  );
+  await page.route('**/api/vault', (route) => route.fulfill({ json: state }));
+  await page.goto('/');
+  await page
+    .getByLabel('Master passphrase', { exact: true })
+    .fill('synthetic workspace passphrase');
+  await page.getByRole('button', { name: 'Unlock vault', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Project Library', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Open Synthetic project', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Synthetic project', exact: true })).toBeVisible();
+  await page.reload();
+  await page
+    .getByLabel('Master passphrase', { exact: true })
+    .fill('synthetic workspace passphrase');
+  await page.getByRole('button', { name: 'Unlock vault', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Synthetic project', exact: true })).toBeVisible();
+  state.projects = [];
+  state.services = [];
+  await page.reload();
+  await page
+    .getByLabel('Master passphrase', { exact: true })
+    .fill('synthetic workspace passphrase');
+  await page.getByRole('button', { name: 'Unlock vault', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Project Library', exact: true })).toBeVisible();
+  await expect(
+    page.getByText('Every project starts with a safe place.', { exact: true }),
+  ).toBeVisible();
+});
