@@ -1,4 +1,9 @@
-import { organizeService, lockService, lockEnvironmentService } from './organization';
+import {
+  organizeService,
+  organizeProjects,
+  lockService,
+  lockEnvironmentService,
+} from './organization';
 import { z } from 'zod';
 import {
   cipherSchema,
@@ -13,6 +18,14 @@ const name = z.string().trim().min(1).max(100);
 const table = z.enum(['projects', 'services', 'environments']);
 const revision = z.number().int().nonnegative();
 export const operationSchema = z.discriminatedUnion('action', [
+  z
+    .object({
+      action: z.literal('organize-projects'),
+      vaultId: id,
+      expected: z.array(id).min(1).max(1000),
+      ids: z.array(id).min(1).max(1000),
+    })
+    .strict(),
   z.object({ action: z.literal('create'), profile: profileSchema }).strict(),
   z.object({ action: z.literal('profile'), profile: profileSchema, revision }).strict(),
   z.object({ action: z.literal('project'), id, vault_id: id, name }).strict(),
@@ -164,6 +177,9 @@ export async function vaultRequest(
               [JSON.stringify(op.payload), op.id, op.revision],
             )
           ).rows;
+          break;
+        case 'organize-projects':
+          await organizeProjects(db, op.vaultId, op.expected, op.ids);
           break;
         case 'organize':
           await organizeService(db, op);

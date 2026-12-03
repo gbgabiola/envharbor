@@ -5,6 +5,7 @@ import { Button } from './ui/button';
 import { Dialog } from './ui/dialog';
 import { vaultMemory } from '../lib/vault-memory';
 import { repository } from '../lib/repository';
+import { snapshotFingerprint } from '../lib/workspace';
 import { writeVariableSort } from '../lib/ordering';
 import { createBackup, prepareRestore, readBackup } from '../lib/backup';
 import { downloadFile, fileText } from '../lib/utils';
@@ -38,6 +39,7 @@ export function Backups({
       const latest = await repository.load();
       vaultMemory.assert(vaultKey, epoch);
       const data = await createBackup(latest, vaultKey);
+      const fingerprint = await snapshotFingerprint(latest);
       vaultMemory.assert(vaultKey, epoch);
       downloadFile(
         'envharbor-' + new Date().toISOString().slice(0, 10) + '.envharbor',
@@ -45,6 +47,7 @@ export function Backups({
       );
       const now = new Date().toISOString();
       setPreference('envharbor-backup-' + state.profile!.id, now);
+      setPreference('envharbor-backup-fingerprint:' + state.profile!.id, fingerprint);
       setLastBackup(now);
       notify('Encrypted backup prepared. Verify it was saved.');
     } catch {

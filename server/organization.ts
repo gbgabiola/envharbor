@@ -54,3 +54,33 @@ export async function organizeService(db: SqlClient, change: OrganizationChange)
       );
   }
 }
+
+export async function organizeProjects(
+  db: SqlClient,
+  vaultId: string,
+  expected: string[],
+  ids: string[],
+) {
+  const vault = await db.query('select id from public.vaults where id=$1 for update', [vaultId]);
+  if (!vault.rows.length) throw new ApiError(409, 'The vault changed. Reload before organizing.');
+  const current = (
+    await db.query<{ id: string }>(
+      'select id from public.projects where vault_id=$1 order by sort_order,created_at,id for update',
+      [vaultId],
+    )
+  ).rows;
+  if (
+    current.length !== expected.length ||
+    current.length !== ids.length ||
+    new Set(ids).size !== current.length ||
+    current.some((row, index) => row.id !== expected[index]) ||
+    ids.some((id) => !expected.includes(id))
+  )
+    throw new ApiError(409, 'These projects changed. Reload before organizing.');
+  if (current.every((row, index) => row.id === ids[index])) return;
+  for (const [position, id] of ids.entries())
+    await db.query(
+      'update public.projects set sort_order=$1 where id=$2 and vault_id=$3 and sort_order<>$1',
+      [position, id, vaultId],
+    );
+}
