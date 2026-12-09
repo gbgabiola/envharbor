@@ -1,6 +1,6 @@
 # EnvHarbor
 
-[![README views](https://hits.sh/github.com/gbgabiola/envharbor.svg?label=README%20views&color=0f766e)](https://hits.sh/github.com/gbgabiola/envharbor/)
+[![Repo Views](https://hits.sh/github.com/gbgabiola/envharbor.svg?label=Repo%20Views&color=0f766e)](https://hits.sh/github.com/gbgabiola/envharbor/)
 
 A personal environment-variable vault with browser encryption, GitHub sign-in, and authenticator MFA.
 
@@ -39,6 +39,13 @@ npm run dev:server
 ```
 
 Open `http://localhost:8788`. Save both the account recovery codes and the vault's separate recovery key and encrypted backup. Credentials stay server-side; never prefix them with `VITE_` or use the database-owner role for application traffic.
+
+## Essential commands
+
+- `npm run check`: formatting, linting, types, application tests, and production build.
+- `npm run test:e2e` and `npm run test:production`: browser and accessibility checks; install Chromium with `npx playwright install chromium`.
+- `npm run test:postgres`: concurrent database checks in a disposable local cluster. Requires PostgreSQL binaries on PATH, or `TEST_DATABASE_URL` pointing to an empty localhost database named `envharbor_test`.
+- `SMOKE_ORIGIN=https://envharbor.pages.dev npm run test:smoke`: verify the release checked out locally against its deployment.
 
 ## Deployment
 
