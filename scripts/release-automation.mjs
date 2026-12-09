@@ -171,10 +171,6 @@ export async function selectRelease(api, repository, expected = {}, wait = pause
   // Check the bot's version-only delta against its original merge base before
   // allowing GitHub to bring trusted main changes into the branch.
   const candidate = await inspectRelease(api, repository, number, expected, { allowStale: true });
-  if (candidate.body.includes('This PR was generated with')) {
-    candidate.body = '• Update the application version to v' + candidate.version + '.';
-    await api('PATCH', '/repos/' + repository + '/pulls/' + number, { body: candidate.body });
-  }
   if (!candidate.stale) return candidate;
   await api('PUT', '/repos/' + repository + '/pulls/' + number + '/update-branch', {
     expected_head_sha: candidate.head,

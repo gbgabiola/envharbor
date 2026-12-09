@@ -467,28 +467,6 @@ describe('refreshing stale release branches before CI', () => {
   });
 });
 
-it('keeps generated release PR descriptions limited to the version change', async () => {
-  const fixture = fixtures();
-  fixture.pr.body += '\nThis PR was generated with Release Please.';
-  const api = fakeApi(fixture, {
-    respond: async (method, path, body) => {
-      if (method === 'PATCH' && path === '/repos/' + repository + '/pulls/2') {
-        fixture.pr.body = body.body;
-        return {};
-      }
-    },
-  });
-  const candidate = await selectRelease(api, repository);
-  expect(candidate.body).toBe('• Update the application version to v0.1.0.');
-  expect(api.mock.calls.filter(([method]) => method === 'PATCH')).toEqual([
-    [
-      'PATCH',
-      '/repos/' + repository + '/pulls/2',
-      { body: '• Update the application version to v0.1.0.' },
-    ],
-  ]);
-});
-
 it('accepts a deletion race only after confirming the release branch is absent', async () => {
   const fixture = fixtures();
   let refs = 0;
