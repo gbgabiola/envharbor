@@ -81,3 +81,45 @@ it('rejects a reader that depends on external scripts', async () => {
     ),
   ).rejects.toThrow('self-contained');
 });
+
+it('follows a bounded same-origin HTML canonicalization redirect', async () => {
+  const request = server((path) => {
+    if (path === '/offline-reader.html')
+      return new Response(null, { status: 308, headers: { location: '/offline-reader' } });
+    if (path === '/offline-reader')
+      return new Response("connect-src 'none'; script-src 'sha256-placeholder'");
+  });
+  await expect(checkDeployment(expected, request)).resolves.toBeUndefined();
+  expect(request.mock.calls.at(-1)[0].pathname).toBe('/offline-reader');
+});
+it('does not follow cross-origin redirects', async () => {
+  const request = server((path) =>
+    path === '/version.json'
+      ? new Response(null, {
+          status: 302,
+          headers: { location: 'https://other.example/version.json' },
+        })
+      : undefined,
+  );
+  await expect(checkDeployment(expected, request)).rejects.toThrow('cross-origin');
+  expect(request).toHaveBeenCalledOnce();
+});
+it('rejects redirect loops', async () => {
+  const request = server((path) =>
+    path === '/version.json'
+      ? new Response(null, { status: 308, headers: { location: '/version.json' } })
+      : undefined,
+  );
+  await expect(checkDeployment(expected, request)).rejects.toThrow('redirect limit');
+  expect(request).toHaveBeenCalledTimes(4);
+});
+it('rejects an HTTP reader policy that blocks its self-contained script', async () => {
+  const request = server((path) =>
+    path === '/offline-reader.html'
+      ? new Response("connect-src 'none'; script-src 'sha256-placeholder'", {
+          headers: { 'content-security-policy': "script-src 'self'" },
+        })
+      : undefined,
+  );
+  await expect(checkDeployment(expected, request)).rejects.toThrow('reader response policy');
+});

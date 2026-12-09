@@ -12,3 +12,7 @@
   ! Content-Security-Policy
   ! Cache-Control
   Cache-Control: no-store
+/offline-reader
+  ! Content-Security-Policy
+  ! Cache-Control
+  Cache-Control: no-store
