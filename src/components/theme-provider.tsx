@@ -15,11 +15,18 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   });
   useEffect(() => {
     const media = matchMedia('(prefers-color-scheme: dark)');
-    const apply = () =>
-      document.documentElement.classList.toggle(
-        'dark',
-        theme === 'dark' || (theme === 'system' && media.matches),
-      );
+    const root = document.documentElement;
+    let frame: number | undefined;
+    const apply = () => {
+      const dark = theme === 'dark' || (theme === 'system' && media.matches);
+      if (root.classList.contains('dark') === dark) return;
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      root.classList.add('theme-switching');
+      root.classList.toggle('dark', dark);
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => root.classList.remove('theme-switching'));
+      });
+    };
     apply();
     media.addEventListener('change', apply);
     try {
@@ -27,7 +34,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     } catch {
       /* Preferences remain usable in memory. */
     }
-    return () => media.removeEventListener('change', apply);
+    return () => {
+      media.removeEventListener('change', apply);
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      root.classList.remove('theme-switching');
+    };
   }, [theme]);
   return <ThemeContext.Provider value={{ theme, setTheme }}>{children}</ThemeContext.Provider>;
 }

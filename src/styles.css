@@ -1553,3 +1553,10 @@ form p {
 .project-library-item .muted svg {
   flex-shrink: 0;
 }
+
+.theme-switching,
+.theme-switching *,
+.theme-switching *::before,
+.theme-switching *::after {
+  transition: none !important;
+}
