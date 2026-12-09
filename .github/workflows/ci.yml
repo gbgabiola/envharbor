@@ -18,6 +18,14 @@ concurrency:
   cancel-in-progress: true
 jobs:
   verify:
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_PASSWORD: integration-only
+          POSTGRES_DB: envharbor_test
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     # PR code runs with read-only permissions, no secrets, no persisted Git credentials,
     # and no shared caches. Keep deployment and release writes in Release.
     if: github.event_name != 'pull_request_target' || github.event.pull_request.head.repo.full_name == github.repository
@@ -38,6 +46,9 @@ jobs:
       - run: node scripts/check-commit.mjs --event
         if: github.event_name == 'pull_request_target'
       - run: npm run check
+      - run: npm run test:postgres
+        env:
+          TEST_DATABASE_URL: postgres://postgres:integration-only@127.0.0.1:5432/envharbor_test
       - run: npm run build:server
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e

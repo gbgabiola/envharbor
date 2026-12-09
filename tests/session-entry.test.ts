@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 const pool = vi.hoisted(() =>
-  vi.fn(() => {
+  vi.fn(function Pool() {
     throw new Error('Session verification required');
   }),
 );

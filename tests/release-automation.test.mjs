@@ -252,7 +252,7 @@ describe('release content validation', () => {
     await expect(inspectRelease(fakeApi(fixture), repository, 2)).rejects.toThrow('description');
   });
 });
-describe('guarded squash merge and cleanup', () => {
+describe('guarded history-preserving merge and cleanup', () => {
   it('merges the validated head, preserves the PR message, and deletes only its branch', async () => {
     const fixture = fixtures(),
       api = fakeApi(fixture);
@@ -265,7 +265,7 @@ describe('guarded squash merge and cleanup', () => {
         '/repos/' + repository + '/pulls/2/merge',
         {
           sha: headSha,
-          merge_method: 'squash',
+          merge_method: 'merge',
           commit_title: fixture.pr.title + ' (#2)',
           commit_message: fixture.pr.body,
         },
@@ -465,4 +465,26 @@ describe('refreshing stale release branches before CI', () => {
     ).rejects.toThrow('current main');
     expect(writeCalls(api)).toHaveLength(0);
   });
+});
+
+it('keeps generated release PR descriptions limited to the version change', async () => {
+  const fixture = fixtures();
+  fixture.pr.body += '\nThis PR was generated with Release Please.';
+  const api = fakeApi(fixture, {
+    respond: async (method, path, body) => {
+      if (method === 'PATCH' && path === '/repos/' + repository + '/pulls/2') {
+        fixture.pr.body = body.body;
+        return {};
+      }
+    },
+  });
+  const candidate = await selectRelease(api, repository);
+  expect(candidate.body).toBe('• Update the application version to v0.1.0.');
+  expect(api.mock.calls.filter(([method]) => method === 'PATCH')).toEqual([
+    [
+      'PATCH',
+      '/repos/' + repository + '/pulls/2',
+      { body: '• Update the application version to v0.1.0.' },
+    ],
+  ]);
 });
