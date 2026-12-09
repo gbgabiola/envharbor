@@ -120,7 +120,6 @@ export function EnvironmentComparison({
   }
   function changeView(action: () => void) {
     request(() => {
-      setDraft(null);
       setConfirmTransfer(false);
       setRevealEpoch((value) => value + 1);
       setPage(0);
@@ -149,7 +148,7 @@ export function EnvironmentComparison({
       setRevealEpoch((value) => value + 1);
     });
   }
-  async function refresh() {
+  async function refresh(discardDraft = false) {
     setError('');
     try {
       vaultMemory.assert(vaultKey, epoch);
@@ -157,6 +156,10 @@ export function EnvironmentComparison({
       vaultMemory.assert(vaultKey, epoch);
       if (alive.current) {
         setNeedsReload(false);
+        if (discardDraft) {
+          setDraft(null);
+          setConfirmTransfer(false);
+        }
         setNotice('Latest environment data reloaded.');
       }
     } catch {
@@ -196,7 +199,6 @@ export function EnvironmentComparison({
             }
           : null,
       );
-      setDraft(null);
       setConfirmTransfer(false);
       setRevealEpoch((value) => value + 1);
       setNotice('Saved ' + draft.variable.key + ' in ' + draft.environment.name + '.');
@@ -205,6 +207,7 @@ export function EnvironmentComparison({
         vaultMemory.assert(vaultKey, epoch);
         if (alive.current) {
           setNeedsReload(false);
+          setDraft(null);
         }
       } catch {
         if (
@@ -212,8 +215,8 @@ export function EnvironmentComparison({
           vaultMemory.get().key === vaultKey &&
           vaultMemory.get().epoch === epoch
         )
-          setNotice(
-            'Saved successfully, but the latest data could not be reloaded. Reload before editing again.',
+          setEditError(
+            'Saved successfully, but the latest data could not be reloaded. Your draft is preserved. Reload before editing again.',
           );
       }
     } catch (cause) {
@@ -222,6 +225,7 @@ export function EnvironmentComparison({
         vaultMemory.get().key === vaultKey &&
         vaultMemory.get().epoch === epoch
       ) {
+        setNeedsReload(true);
         setConfirmTransfer(false);
         setEditError(
           saved
@@ -472,7 +476,7 @@ export function EnvironmentComparison({
           draft={draft}
           busy={busy}
           error={editError}
-          changed={dirty}
+          changed={dirty && !needsReload}
           onChange={(variable) =>
             setDraft((previous) => (previous ? { ...previous, variable } : null))
           }
@@ -488,9 +492,7 @@ export function EnvironmentComparison({
           }}
           onReload={() =>
             request(() => {
-              setDraft(null);
-              setConfirmTransfer(false);
-              void refresh();
+              void refresh(true);
             })
           }
         />

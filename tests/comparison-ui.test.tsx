@@ -243,13 +243,16 @@ describe('comparison editing safeguards', () => {
     fireEvent.change(screen.getByLabelText('Value'), { target: { value: 'saved-before-offline' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save to Production' }));
     await screen.findByText(/Saved successfully, but/);
+    expect((screen.getByLabelText('Value') as HTMLTextAreaElement).value).toBe(
+      'saved-before-offline',
+    );
     expect(
-      (screen.getByRole('button', { name: 'Edit API_KEY in Production' }) as HTMLButtonElement)
-        .disabled,
+      (screen.getByRole('button', { name: 'Save to Production' }) as HTMLButtonElement).disabled,
     ).toBe(true);
     expect(save).toHaveBeenCalledOnce();
-    fireEvent.click(screen.getByRole('button', { name: 'Reload comparison' }));
-    await act(async () => {});
+    fireEvent.click(screen.getByRole('button', { name: 'Reload latest' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
+    await waitFor(() => expect(screen.queryByLabelText('Value')).toBeNull());
     expect(
       (screen.getByRole('button', { name: 'Edit API_KEY in Production' }) as HTMLButtonElement)
         .disabled,
