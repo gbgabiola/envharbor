@@ -488,3 +488,40 @@ it('keeps generated release PR descriptions limited to the version change', asyn
     ],
   ]);
 });
+
+it('accepts a deletion race only after confirming the release branch is absent', async () => {
+  const fixture = fixtures();
+  let refs = 0;
+  const api = fakeApi(fixture, {
+    respond: async (method, path) => {
+      if (method === 'DELETE') {
+        const error = new Error('Reference does not exist');
+        error.status = 422;
+        throw error;
+      }
+      if (path.endsWith('/git/ref/heads/' + fixture.pr.head.ref) && ++refs === 2) {
+        const error = new Error('Not found');
+        error.status = 404;
+        throw error;
+      }
+    },
+  });
+  expect(await mergeRelease(api, repository, 2, { head: headSha, base: baseSha })).toMatchObject({
+    merge: mergeSha,
+  });
+  expect(refs).toBe(2);
+});
+it('does not hide a rejected branch deletion when the branch still exists', async () => {
+  const api = fakeApi(fixtures(), {
+    respond: async (method) => {
+      if (method === 'DELETE') {
+        const error = new Error('Deletion rejected');
+        error.status = 422;
+        throw error;
+      }
+    },
+  });
+  await expect(mergeRelease(api, repository, 2, { head: headSha, base: baseSha })).rejects.toThrow(
+    'still exists',
+  );
+});

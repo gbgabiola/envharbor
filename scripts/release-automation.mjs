@@ -222,7 +222,17 @@ export async function mergeRelease(api, repository, number, expected) {
     );
     await api('DELETE', root + '/git/refs/heads/' + candidate.branch);
   } catch (error) {
-    if (error.status !== 404) throw error;
+    if (error.status !== 404) {
+      if (error.status !== 422) throw error;
+      const exists = await api('GET', branchPath).then(
+        () => true,
+        (cause) => {
+          if (cause.status === 404) return false;
+          throw cause;
+        },
+      );
+      requireCondition(!exists, 'Release branch still exists after deletion was rejected.');
+    }
   }
   return { ...candidate, merge: result.sha };
 }
