@@ -192,6 +192,40 @@ export async function recoverVault(input: Profile, recoveryKey: string, passphra
     raw.fill(0);
   }
 }
+export async function changePassphrase(
+  input: Profile,
+  current: string,
+  next: string,
+): Promise<Profile> {
+  validatePassphrase(next);
+  if (current === next) throw new Error('Choose a different master passphrase.');
+  const profile = profileSchema.parse(input);
+  let raw: Uint8Array<ArrayBuffer>;
+  try {
+    raw = await openBytes(
+      await passphraseKey(current, profile.kdf),
+      profile.passphrase,
+      'envharbor:wrap:passphrase:' + profile.id,
+    );
+  } catch {
+    throw new Error('The current master passphrase is incorrect.');
+  }
+  try {
+    if (raw.length !== 32) throw new Error('Invalid vault key.');
+    const kdf = { ...profile.kdf, salt: encode(bytes(16)) };
+    return {
+      ...profile,
+      kdf,
+      passphrase: await sealBytes(
+        await passphraseKey(next, kdf),
+        raw,
+        'envharbor:wrap:passphrase:' + profile.id,
+      ),
+    };
+  } finally {
+    raw.fill(0);
+  }
+}
 const environmentContext = (vaultId: string, environmentId: string) =>
   'envharbor:variables:1:' + vaultId + ':' + environmentId;
 export function encryptVariables(

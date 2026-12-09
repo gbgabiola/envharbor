@@ -252,7 +252,7 @@ describe('release content validation', () => {
     await expect(inspectRelease(fakeApi(fixture), repository, 2)).rejects.toThrow('description');
   });
 });
-describe('guarded squash merge and cleanup', () => {
+describe('guarded history-preserving merge and cleanup', () => {
   it('merges the validated head, preserves the PR message, and deletes only its branch', async () => {
     const fixture = fixtures(),
       api = fakeApi(fixture);
@@ -265,7 +265,7 @@ describe('guarded squash merge and cleanup', () => {
         '/repos/' + repository + '/pulls/2/merge',
         {
           sha: headSha,
-          merge_method: 'squash',
+          merge_method: 'merge',
           commit_title: fixture.pr.title + ' (#2)',
           commit_message: fixture.pr.body,
         },
@@ -465,4 +465,41 @@ describe('refreshing stale release branches before CI', () => {
     ).rejects.toThrow('current main');
     expect(writeCalls(api)).toHaveLength(0);
   });
+});
+
+it('accepts a deletion race only after confirming the release branch is absent', async () => {
+  const fixture = fixtures();
+  let refs = 0;
+  const api = fakeApi(fixture, {
+    respond: async (method, path) => {
+      if (method === 'DELETE') {
+        const error = new Error('Reference does not exist');
+        error.status = 422;
+        throw error;
+      }
+      if (path.endsWith('/git/ref/heads/' + fixture.pr.head.ref) && ++refs === 2) {
+        const error = new Error('Not found');
+        error.status = 404;
+        throw error;
+      }
+    },
+  });
+  expect(await mergeRelease(api, repository, 2, { head: headSha, base: baseSha })).toMatchObject({
+    merge: mergeSha,
+  });
+  expect(refs).toBe(2);
+});
+it('does not hide a rejected branch deletion when the branch still exists', async () => {
+  const api = fakeApi(fixtures(), {
+    respond: async (method) => {
+      if (method === 'DELETE') {
+        const error = new Error('Deletion rejected');
+        error.status = 422;
+        throw error;
+      }
+    },
+  });
+  await expect(mergeRelease(api, repository, 2, { head: headSha, base: baseSha })).rejects.toThrow(
+    'still exists',
+  );
 });

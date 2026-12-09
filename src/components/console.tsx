@@ -31,6 +31,7 @@ import { Empty } from './empty';
 import { Variables } from './variables';
 import { EnvironmentOrganizer } from './environment-organizer';
 import { ProjectLibrary } from './project-library';
+import { PassphraseSettings } from './passphrase-settings';
 import { ServiceOrganizer } from './service-organizer';
 import { ProjectOrganizer } from './project-organizer';
 import { BackupReminder } from './backup-reminder';
@@ -742,6 +743,7 @@ export function Console({
                         Lock now
                       </Button>
                     </section>
+                    <PassphraseSettings state={state} vaultKey={vaultKey} epoch={epoch} />
                     <section className="settings-section">
                       <h2>Application</h2>
                       <p className="muted">

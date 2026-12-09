@@ -59,6 +59,7 @@ export function Variables({
   const [sort, setSort] = useState<VariableSort>(() => readVariableSort(environment.id));
   const [error, setError] = useState('');
   const [conflict, setConflict] = useState(false);
+  const [discardReload, setDiscardReload] = useState(false);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<Variable | 'new' | null>(null);
   const [deleting, setDeleting] = useState<Variable | null>(null);
@@ -82,27 +83,55 @@ export function Variables({
       alive = false;
     };
   }, [vaultKey, vaultId, environment, epoch, refreshKey]);
+  async function refresh() {
+    setBusy(true);
+    try {
+      await reload();
+      vaultMemory.assert(vaultKey, epoch);
+      setEditing(null);
+      setImporting(false);
+      setDeleting(null);
+      setConflict(false);
+      setError('');
+      setRefreshKey((n) => n + 1);
+    } catch {
+      setError('Unable to reload. Your draft is still available. Check your connection and retry.');
+    } finally {
+      setBusy(false);
+    }
+  }
   async function save(next: Variable[]) {
+    if (busy || conflict) return;
     setBusy(true);
     setError('');
+    let submitted = false,
+      committed = false;
     try {
       const payload = await encryptVariables(vaultKey, vaultId, environment.id, next);
       vaultMemory.assert(vaultKey, epoch);
+      submitted = true;
       await repository.saveEnvironment(environment.id, environment.revision, payload);
+      committed = true;
+      vaultMemory.assert(vaultKey, epoch);
+      await reload();
+      vaultMemory.assert(vaultKey, epoch);
       setEditing(null);
       setDeleting(null);
       setImporting(false);
-      setRows(null);
-      await reload();
+      setRows(next);
       notify('Variables saved securely.');
-    } catch (e) {
-      if (e instanceof ConflictError) {
-        setConflict(true);
-        setEditing(null);
-        setDeleting(null);
-        setImporting(false);
-      }
-      setError(e instanceof Error ? e.message : 'Unable to save variables.');
+    } catch (cause) {
+      if (vaultMemory.get().epoch !== epoch) return;
+      setConflict(submitted);
+      setError(
+        committed
+          ? 'Saved, but the latest data could not refresh. Your draft is preserved. Reload latest before editing again.'
+          : cause instanceof ConflictError
+            ? 'This environment changed elsewhere. Your draft is preserved. Reload latest before saving again.'
+            : submitted
+              ? 'Unable to confirm the save. Your draft is preserved. Reload latest before saving again.'
+              : 'Unable to encrypt variables. Your draft is preserved.',
+      );
     } finally {
       setBusy(false);
     }
@@ -230,12 +259,10 @@ export function Variables({
           <Button
             variant="outline"
             size="sm"
+            disabled={busy}
             onClick={() => {
-              setRows(null);
-              setError('');
-              setConflict(false);
-              setRefreshKey((n) => n + 1);
-              void reload().catch(() => setError('Unable to reload. Check your connection.'));
+              if (editing || importing || deleting) setDiscardReload(true);
+              else void refresh();
             }}
           >
             Reload latest
@@ -287,6 +314,9 @@ export function Variables({
       <VariableForm
         key={editing === 'new' ? 'new' : (editing?.id ?? 'closed')}
         variable={editing}
+        saveError={error}
+        blocked={conflict}
+        onReload={() => setDiscardReload(true)}
         rows={rows ?? []}
         busy={busy}
         onClose={() => setEditing(null)}
@@ -300,11 +330,36 @@ export function Variables({
       />
       <ImportDialog
         open={importing}
+        saveError={error}
+        blocked={conflict}
+        onReload={() => setDiscardReload(true)}
         onClose={() => setImporting(false)}
         rows={rows ?? []}
         busy={busy}
         onSave={save}
       />
+      <Dialog
+        title="Discard draft and reload latest?"
+        description="Reloading replaces this local draft with the saved version. Keep editing to copy any unsaved values first."
+        open={discardReload}
+        closeDisabled={busy}
+        onOpenChange={setDiscardReload}
+      >
+        <div className="dialog-actions">
+          <Button variant="outline" disabled={busy} onClick={() => setDiscardReload(false)}>
+            Keep editing
+          </Button>
+          <Button
+            disabled={busy}
+            onClick={() => {
+              setDiscardReload(false);
+              void refresh();
+            }}
+          >
+            Discard draft and reload
+          </Button>
+        </div>
+      </Dialog>
       <Dialog
         title="Export plaintext variables?"
         description="This download contains unencrypted secrets. Keep it out of Git, shared folders, and chat attachments."
@@ -337,6 +392,7 @@ export function Variables({
           if (!open) setDeleting(null);
         }}
       >
+        <SaveFeedback error={error} onReload={() => setDiscardReload(true)} busy={busy} />
         <p>
           Delete <code>{deleting?.key}</code>?
         </p>
@@ -346,7 +402,7 @@ export function Variables({
           </Button>
           <Button
             variant="destructive"
-            disabled={busy}
+            disabled={busy || conflict}
             onClick={() => void save((rows ?? []).filter((v) => v.id !== deleting?.id))}
           >
             Delete variable
@@ -446,7 +502,13 @@ function VariableForm({
   busy,
   onClose,
   onSave,
+  saveError,
+  blocked,
+  onReload,
 }: {
+  saveError: string;
+  blocked: boolean;
+  onReload: () => void;
   variable: Variable | 'new' | null;
   rows: Variable[];
   busy: boolean;
@@ -471,13 +533,14 @@ function VariableForm({
       description="The name, value, and note are encrypted together before saving."
       open={!!variable}
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open && !busy) onClose();
       }}
+      closeDisabled={busy}
       drawer
     >
       <form
         onSubmit={handleSubmit(async (row) => {
-          if (busy || !isDirty) return;
+          if (busy || blocked || !isDirty) return;
           if (rows.some((v) => v.key === row.key && v.id !== row.id)) {
             setError('key', { message: 'This variable name already exists.' });
             return;
@@ -485,6 +548,7 @@ function VariableForm({
           await onSave(row);
         })}
       >
+        <SaveFeedback error={saveError} onReload={onReload} busy={busy} />
         <input type="hidden" {...register('id')} />
         <label>
           Variable name
@@ -530,7 +594,9 @@ function VariableForm({
           <Button type="button" variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button disabled={busy || !isDirty}>{busy ? 'Encrypting…' : 'Save variable'}</Button>
+          <Button disabled={busy || blocked || !isDirty}>
+            {busy ? 'Encrypting…' : 'Save variable'}
+          </Button>
         </div>
       </form>
     </Dialog>
@@ -542,7 +608,13 @@ function ImportDialog({
   rows,
   busy,
   onSave,
+  saveError,
+  blocked,
+  onReload,
 }: {
+  saveError: string;
+  blocked: boolean;
+  onReload: () => void;
   open: boolean;
   onClose: () => void;
   rows: Variable[];
@@ -572,7 +644,7 @@ function ImportDialog({
       description="Files are parsed locally. Nothing is sent until you confirm the import."
       open={open}
       onOpenChange={(value) => {
-        if (!value) onClose();
+        if (!value && !busy) onClose();
       }}
     >
       <label>
@@ -596,6 +668,7 @@ function ImportDialog({
           {error}
         </p>
       )}
+      <SaveFeedback error={saveError} onReload={onReload} busy={busy} />
       {incoming && (
         <>
           <p>
@@ -630,9 +703,10 @@ function ImportDialog({
           Cancel
         </Button>
         <Button
-          disabled={busy || !hasChanges}
+          disabled={busy || blocked || !hasChanges}
           onClick={() => {
-            if (!busy && hasChanges && incoming) void onSave(mergeImport(rows, incoming, replace));
+            if (!busy && !blocked && hasChanges && incoming)
+              void onSave(mergeImport(rows, incoming, replace));
           }}
         >
           {busy ? 'Importing…' : 'Import variables'}
@@ -640,4 +714,25 @@ function ImportDialog({
       </div>
     </Dialog>
   );
+}
+
+function SaveFeedback({
+  error,
+  busy,
+  onReload,
+}: {
+  error: string;
+  busy: boolean;
+  onReload: () => void;
+}) {
+  return error ? (
+    <div>
+      <p role="alert" className="error">
+        {error}
+      </p>
+      <Button type="button" variant="outline" disabled={busy} onClick={onReload}>
+        Reload latest
+      </Button>
+    </div>
+  ) : null;
 }
