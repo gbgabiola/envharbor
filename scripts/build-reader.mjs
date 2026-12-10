@@ -2,7 +2,7 @@ import { build } from 'esbuild';
 import { dirname } from 'node:path';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
-export async function buildReader(path = 'dist/offline-reader.html') {
+async function buildReader(path = 'dist/offline-reader.html') {
   const result = await build({
     entryPoints: ['src/reader/main.ts'],
     bundle: true,

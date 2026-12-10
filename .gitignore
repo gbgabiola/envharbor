@@ -1,6 +1,5 @@
 node_modules/
 dist/
-dist-reader/
 # Local configuration and secrets
 .env
 .env.local

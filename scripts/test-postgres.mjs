@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import pg from 'pg';
-export function validateTestDatabase(value) {
+function validateTestDatabase(value) {
   const url = new URL(value);
   if (
     !['postgres:', 'postgresql:'].includes(url.protocol) ||
