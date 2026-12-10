@@ -22,6 +22,4 @@ public/offline-reader.html
 # Keep schema migrations even when global rules ignore SQL files.
 !database/migrations/*.sql
 
-.dev.vars
-.dev.vars.*
 .wrangler/
