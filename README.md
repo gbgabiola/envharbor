@@ -13,10 +13,10 @@ nvm install
 nvm use
 npm install --global npm@12.2.3
 npm ci
-cp .env.example .dev.vars
+cp .env.example .env.local
 ```
 
-Configure `.dev.vars`:
+Configure `.env.local` (excluded from Git):
 
 - `DATABASE_ADMIN_URL`: direct database-owner connection, used only for migrations.
 - `BETTER_AUTH_SECRET`: generate with `openssl rand -base64 32`; keep it stable.

@@ -1,7 +1,8 @@
 node_modules/
 dist/
-dist-reader/
+# Local configuration and secrets
 .env
+.env.local
 .env.*
 !.env.example
 .tools/
@@ -20,6 +21,4 @@ public/offline-reader.html
 # Keep schema migrations even when global rules ignore SQL files.
 !database/migrations/*.sql
 
-.dev.vars
-.dev.vars.*
 .wrangler/

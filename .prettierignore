@@ -1,6 +1,5 @@
 node_modules
 dist
-dist-reader
 coverage
 test-results
 playwright-report
