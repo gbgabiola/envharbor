@@ -16,13 +16,30 @@ export async function checkDeployment({ origin, version, commit }, request = fet
         (url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname))),
     'Use an HTTPS origin or localhost.',
   );
-  const get = (path) =>
-    request(new URL(path, url), {
-      redirect: 'error',
-      credentials: 'omit',
-      signal: AbortSignal.timeout(10000),
-      cache: 'no-store',
-    });
+  const get = async (path) => {
+    let target = new URL(path, url);
+    for (let redirects = 0; redirects < 4; redirects++) {
+      const response = await request(target, {
+        redirect: 'manual',
+        credentials: 'omit',
+        signal: AbortSignal.timeout(10000),
+        cache: 'no-store',
+      });
+      if (![301, 302, 303, 307, 308].includes(response.status)) return response;
+      const location = response.headers.get('location');
+      requireCondition(
+        location && redirects < 3,
+        'Deployment redirect limit exceeded or Location is missing.',
+      );
+      const next = new URL(location, target);
+      requireCondition(
+        next.origin === url.origin && !next.username && !next.password,
+        'Unexpected cross-origin deployment redirect.',
+      );
+      target = next;
+    }
+    throw new Error('Deployment redirect limit exceeded.');
+  };
   const meta = await get('/version.json');
   requireCondition(meta.ok, 'Release metadata unavailable.');
   const data = await meta.json();
@@ -72,6 +89,10 @@ export async function checkDeployment({ origin, version, commit }, request = fet
   );
   const reader = await get('/offline-reader.html');
   requireCondition(reader.ok, 'Offline reader unavailable.');
+  requireCondition(
+    !reader.headers.get('content-security-policy'),
+    'The reader response policy conflicts with its self-contained script policy.',
+  );
   const text = await reader.text();
   requireCondition(
     text.includes("connect-src 'none'") &&
