@@ -527,6 +527,7 @@ form p {
 }
 .variables-title {
   justify-content: space-between;
+  flex-wrap: wrap;
   padding: 1rem 1.3rem 0.15rem;
 }
 .variables-description {
