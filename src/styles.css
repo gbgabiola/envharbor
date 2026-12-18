@@ -435,6 +435,27 @@ form p {
   border-radius: 50%;
   background: var(--teal);
 }
+.skip-link {
+  position: absolute;
+  top: 0.8rem;
+  left: 0.8rem;
+  z-index: 70;
+  padding: 0.7rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--teal);
+  font-size: 0.875rem;
+  font-weight: 600;
+  box-shadow: var(--shadow);
+  transform: translateY(-200%);
+}
+.skip-link:focus {
+  transform: none;
+}
+.main-content:focus {
+  outline: none;
+}
 .main-content {
   padding: 2.6rem;
   width: 100%;

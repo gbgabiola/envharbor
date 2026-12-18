@@ -327,6 +327,17 @@ export function Console({
   );
   return (
     <div className="app-shell">
+      <a
+        href="#main-content"
+        className="skip-link"
+        onClick={(event) => {
+          // Move focus without adding a fragment to the router-managed URL.
+          event.preventDefault();
+          document.getElementById('main-content')?.focus();
+        }}
+      >
+        Skip to main content
+      </a>
       <aside
         className="sidebar"
         inert={!!organizing || !!organizingProjects || !!organizingServices}
@@ -390,7 +401,7 @@ export function Console({
             credentials.
           </div>
         )}
-        <main className="main-content">
+        <main id="main-content" className="main-content" tabIndex={-1}>
           {error && (
             <div role="alert" className="error-banner">
               <span>{error}</span>
