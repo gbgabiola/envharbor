@@ -94,7 +94,7 @@ export function ComparisonValue({
               variant="ghost"
               disabled={busy}
               aria-label={
-                'Copy ' + variable.key + ' from ' + environment.name + ' to ' + other.name
+                'Use in ' + other.name + ': copy ' + variable.key + ' from ' + environment.name
               }
               onClick={onTransfer}
             >

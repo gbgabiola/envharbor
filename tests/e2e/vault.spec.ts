@@ -187,7 +187,7 @@ test('edits compared destinations independently and reviews transfers on mobile'
   await expect(comparison.getByText('demo-only-not-a-real-secret', { exact: true })).toBeVisible();
   await page.screenshot({ path: '.local/comparison-editor-desktop.png', fullPage: true });
   await comparison
-    .getByRole('button', { name: 'Copy API_KEY from Development to Production', exact: true })
+    .getByRole('button', { name: 'Use in Production: copy API_KEY from Development', exact: true })
     .click();
   editor = page.getByRole('dialog', { name: 'Edit API_KEY in Production', exact: true });
   await expect(editor.getByLabel('Value', { exact: true })).toHaveValue(
