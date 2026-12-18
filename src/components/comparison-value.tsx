@@ -64,7 +64,6 @@ export function ComparisonValue({
               aria-label={
                 (revealed ? 'Hide ' : 'Reveal ') + variable.key + ' in ' + environment.name
               }
-              title={revealed ? 'Hide' : 'Reveal'}
               onClick={() => setRevealed(!revealed)}
             >
               {revealed ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -73,7 +72,6 @@ export function ComparisonValue({
               size="icon"
               variant="ghost"
               disabled={busy}
-              title="Copy value"
               aria-label={'Copy value of ' + variable.key + ' in ' + environment.name}
               onClick={async () => {
                 try {
@@ -92,7 +90,6 @@ export function ComparisonValue({
               size="icon"
               variant="ghost"
               disabled={busy}
-              title="Edit"
               aria-label={'Edit ' + variable.key + ' in ' + environment.name}
               onClick={onEdit}
             >
