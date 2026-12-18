@@ -141,7 +141,7 @@ form p {
 .dark .button-primary {
   color: #0e251c;
 }
-.button-primary:hover {
+.button-primary:hover:not(:disabled) {
   filter: brightness(0.94);
 }
 .button-outline {
@@ -149,8 +149,8 @@ form p {
   background: var(--surface);
   color: var(--text);
 }
-.button-outline:hover,
-.button-ghost:hover {
+.button-outline:hover:not(:disabled),
+.button-ghost:hover:not(:disabled) {
   background: var(--hover);
 }
 .button-ghost {
@@ -162,6 +162,10 @@ form p {
 }
 .button {
   white-space: nowrap;
+}
+.button:disabled {
+  /* Disabled buttons still receive hover so their explanatory tooltips appear. */
+  cursor: not-allowed;
 }
 .muted {
   color: var(--muted);

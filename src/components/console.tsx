@@ -216,6 +216,7 @@ export function Console({
           size="icon"
           aria-label="Organize projects"
           disabled={state.projects.length < 2}
+          title={state.projects.length < 2 ? 'Add a second project to organize' : undefined}
           onClick={() => {
             setOrganizingProjects([...state.projects]);
             setMobileNav(false);

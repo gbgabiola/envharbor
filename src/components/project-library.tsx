@@ -26,6 +26,7 @@ export function ProjectLibrary({
             variant="outline"
             size="sm"
             disabled={state.projects.length < 2}
+            title={state.projects.length < 2 ? 'Add a second project to organize' : undefined}
             onClick={onOrganize}
           >
             <GripVertical size={16} />
