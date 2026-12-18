@@ -486,6 +486,7 @@ form p {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   border-bottom: 1px solid var(--border);
   gap: 0.5rem;
   margin-bottom: 2rem;
@@ -1087,9 +1088,6 @@ form p {
   }
   .environment-tabs {
     gap: 1rem;
-  }
-  .environment-bar {
-    flex-wrap: wrap;
   }
   .variables-toolbar {
     padding-inline: 1rem;
