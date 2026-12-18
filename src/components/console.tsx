@@ -30,6 +30,7 @@ import { Dialog } from './ui/dialog';
 import { Empty } from './empty';
 import { Variables } from './variables';
 import { EnvironmentOrganizer } from './environment-organizer';
+import { EnvironmentTabs } from './environment-tabs';
 import { ProjectLibrary } from './project-library';
 import { PassphraseSettings } from './passphrase-settings';
 import { ServiceOrganizer } from './service-organizer';
@@ -573,32 +574,12 @@ export function Console({
                             />
                           )}
                           <div className="environment-bar">
-                            <div
-                              className="environment-tabs"
-                              role="tablist"
-                              aria-label="Environments"
-                            >
-                              {environments.map((e) => (
-                                <button
-                                  role="tab"
-                                  id={'tab-' + e.id}
-                                  aria-controls="variables-panel"
-                                  aria-selected={e.id === environment?.id}
-                                  key={e.id}
-                                  className={e.id === environment?.id ? 'selected' : ''}
-                                  onClick={() => setEnvironmentId(e.id)}
-                                >
-                                  <span
-                                    className={
-                                      e.name.toLowerCase() === 'production'
-                                        ? 'env-dot production'
-                                        : 'env-dot'
-                                    }
-                                  />
-                                  {e.name}
-                                </button>
-                              ))}
-                            </div>
+                            <EnvironmentTabs
+                              environments={environments}
+                              selectedId={environment?.id}
+                              panelId="variables-panel"
+                              onSelect={setEnvironmentId}
+                            />
                             <Button
                               variant="ghost"
                               size="sm"
