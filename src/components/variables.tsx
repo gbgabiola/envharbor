@@ -426,7 +426,14 @@ function VariableRow({
         </div>
       </div>
       <div className={'variable-value ' + (revealed ? 'revealed' : '')}>
-        <code>{revealed ? row.value || '(empty)' : '••••••••••••••••'}</code>
+        {revealed ? (
+          <code>{row.value || '(empty)'}</code>
+        ) : (
+          <>
+            <code aria-hidden="true">••••••••••••••••</code>
+            <span className="sr-only">Value hidden</span>
+          </>
+        )}
       </div>
       <div className="row-actions">
         <Button

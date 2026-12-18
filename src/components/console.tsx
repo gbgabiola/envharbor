@@ -242,6 +242,7 @@ export function Console({
                 'project-link ' +
                 (p.id === project?.id && location.pathname === '/' ? 'active' : '')
               }
+              aria-current={p.id === project?.id && location.pathname === '/' ? 'page' : undefined}
               onClick={() => chooseService(p.id)}
             >
               <ChevronDown size={14} />
@@ -257,6 +258,7 @@ export function Console({
                       to="/"
                       key={s.id}
                       className={'service-link ' + (s.id === service?.id ? 'active-service' : '')}
+                      aria-current={s.id === service?.id ? 'true' : undefined}
                       onClick={() => chooseService(p.id, s.id)}
                     >
                       <Layers size={15} />
@@ -292,6 +294,7 @@ export function Console({
             to="/projects"
             onClick={() => setMobileNav(false)}
             className={location.pathname === '/projects' ? 'active' : ''}
+            aria-current={location.pathname === '/projects' ? 'page' : undefined}
           >
             <Folder size={18} />
             Project Library
@@ -299,6 +302,7 @@ export function Console({
           <Link
             to="/backups"
             className={location.pathname === '/backups' ? 'active' : ''}
+            aria-current={location.pathname === '/backups' ? 'page' : undefined}
             onClick={() => setMobileNav(false)}
           >
             <Archive size={18} />
@@ -307,6 +311,7 @@ export function Console({
           <Link
             to="/settings"
             className={location.pathname === '/settings' ? 'active' : ''}
+            aria-current={location.pathname === '/settings' ? 'page' : undefined}
             onClick={() => setMobileNav(false)}
           >
             <Settings size={18} />
@@ -713,6 +718,7 @@ export function Console({
                           <Button
                             variant={theme === t ? 'default' : 'outline'}
                             key={t}
+                            aria-pressed={theme === t}
                             onClick={() => setTheme(t)}
                           >
                             {t === 'dark' ? <Moon size={16} /> : <Sun size={16} />}

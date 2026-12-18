@@ -45,7 +45,16 @@ export function ComparisonValue({
       </strong>
       {variable ? (
         <>
-          <pre className="comparison-secret">{revealed ? variable.value : '••••••••••••'}</pre>
+          {revealed ? (
+            <pre className="comparison-secret">{variable.value}</pre>
+          ) : (
+            <>
+              <pre className="comparison-secret" aria-hidden="true">
+                ••••••••••••
+              </pre>
+              <span className="sr-only">Value hidden</span>
+            </>
+          )}
           <p className="muted small">{revealed ? variable.note || 'No note' : 'Note hidden'}</p>
           <div className="comparison-actions">
             <Button
