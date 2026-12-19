@@ -207,7 +207,10 @@ export function Backups({
         title="Restore into this empty vault?"
         description="The entire file will be validated before any data is written. Your current vault passphrase and recovery key will continue to apply."
         open={confirmRestore}
-        onOpenChange={setConfirmRestore}
+        onOpenChange={(open) => {
+          if (!open && !busy) setConfirmRestore(false);
+        }}
+        closeDisabled={busy}
         onCloseAutoFocus={(event) => {
           if (!refocusCredential.current) return;
           refocusCredential.current = false;
@@ -216,7 +219,7 @@ export function Backups({
         }}
       >
         <div className="dialog-actions">
-          <Button variant="outline" onClick={() => setConfirmRestore(false)}>
+          <Button variant="outline" disabled={busy} onClick={() => setConfirmRestore(false)}>
             Cancel
           </Button>
           <Button disabled={busy} onClick={() => void restore()}>

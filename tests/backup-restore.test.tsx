@@ -52,3 +52,35 @@ it('shows a failed restore outside the dialog and lets the user retry', async ()
   await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
   expect(read).toHaveBeenLastCalledWith('{"backup":true}', 'second attempt', false);
 });
+it('keeps the confirmation open while the restore is running', async () => {
+  vi.stubGlobal('crypto', webcrypto);
+  const created = await createVault('Caffeinawa backup restore passphrase'),
+    state = { ...emptyState(), profile: created.profile };
+  const epoch = vaultMemory.get().epoch;
+  vaultMemory.unlock(created.key, epoch);
+  vi.spyOn(utils, 'fileText').mockResolvedValue('{"backup":true}');
+  vi.spyOn(backup, 'readBackup').mockReturnValue(new Promise(() => {}));
+  render(
+    <Backups
+      state={state}
+      vaultKey={created.key}
+      epoch={epoch}
+      reload={vi.fn()}
+      notify={vi.fn()}
+    />,
+  );
+  fireEvent.change(screen.getByLabelText('Encrypted backup file'), {
+    target: { files: [new File(['{}'], 'vault.envharbor')] },
+  });
+  await waitFor(() => expect(utils.fileText).toHaveBeenCalledOnce());
+  await reviewRestore('pending attempt');
+  const dialog = screen.getByRole('dialog');
+  await waitFor(() =>
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Cancel' }).disabled).toBe(true),
+  );
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Close dialog' }).disabled).toBe(
+    true,
+  );
+  fireEvent.keyDown(dialog, { key: 'Escape' });
+  expect(screen.getByRole('dialog')).toBe(dialog);
+});
