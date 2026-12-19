@@ -358,9 +358,15 @@ test('organizes tabs and variables with keyboard and pointer input and preserves
   await page
     .getByLabel('Encrypted backup file', { exact: true })
     .setInputFiles((await backup.path())!);
-  await page
-    .getByLabel('Backup master passphrase', { exact: true })
-    .fill('envharbor demo passphrase');
+  const restoreCredential = page.getByLabel('Backup master passphrase', { exact: true });
+  await restoreCredential.fill('not the backup passphrase');
+  await page.getByRole('button', { name: 'Review restore', exact: true }).click();
+  await page.getByRole('button', { name: 'Restore backup', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('alert')).toContainText('Restore failed.');
+  await expect(restoreCredential).toBeFocused();
+  await expect(restoreCredential).toHaveValue('');
+  await restoreCredential.fill('envharbor demo passphrase');
   await page.getByRole('button', { name: 'Review restore', exact: true }).click();
   await page.getByRole('button', { name: 'Restore backup', exact: true }).click();
   await expect(page.getByText('Backup restored securely.', { exact: true })).toBeVisible();
