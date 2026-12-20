@@ -3,14 +3,7 @@
   "packages": {
     ".": {
       "release-type": "node",
-      "include-v-in-tag": true,
-      "include-component-in-tag": false,
-      "skip-changelog": true,
-      "initial-version": "0.1.0",
-      "bump-minor-pre-major": true,
-      "pull-request-title-pattern": "chore(release): release v${version}",
-      "pull-request-header": "\u2022 Update the application version for the next release.",
-      "pull-request-footer": "\u2022 Publish the application and offline backup reader."
+      "include-component-in-tag": false
     }
   }
 }

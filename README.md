@@ -1,58 +1,63 @@
 # EnvHarbor
 
-[![Repo Views](https://hits.sh/github.com/gbgabiola/envharbor.svg?label=Repo%20Views&color=0f766e)](https://hits.sh/github.com/gbgabiola/envharbor/)
+[![EnvHarbor validation](https://github.com/gbgabiola/envharbor/actions/workflows/ci.yml/badge.svg)](https://github.com/gbgabiola/envharbor/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/gbgabiola/envharbor?color=0f766e)](https://github.com/gbgabiola/envharbor/releases/latest)
+[![Repo Views](https://hits.sh/github.com/gbgabiola/envharbor.svg?label=Repo%20Views&color=0f766e&logo=github)](https://hits.sh/github.com/gbgabiola/envharbor/)
 
-A personal environment-variable vault with browser encryption, GitHub sign-in, and authenticator MFA.
+A personal environment-variable vault with browser encryption, GitHub sign-in,
+and authenticator MFA.
 
-## Local setup
+[Open EnvHarbor](https://envharbor.pages.dev)
 
-Requires Node.js **26.13.1**, npm **12.2.3**, and a Neon Postgres database.
+Built with React, TypeScript, Vite, and Tailwind CSS. Variables are encrypted
+in the browser before they leave it; Cloudflare Pages Functions store only
+ciphertext in Neon Postgres. One GitHub account owns the vault, and an
+encrypted backup opens offline in a standalone reader.
+
+## Quick start
+
+Use the Node.js version in `.nvmrc`. Demo mode runs entirely in the browser
+with sample data, so it needs no database or sign-in.
 
 ```sh
-nvm install
 nvm use
-npm install --global npm@12.2.3
 npm ci
-cp .env.example .env.local
+VITE_DEMO_MODE=true npm run dev
 ```
 
-Configure `.env.local` (excluded from Git):
+Unlock the demo with the passphrase `envharbor demo passphrase`. To run the
+full application with Neon and GitHub sign-in, follow
+[Development](docs/development.md#full-local-setup).
 
-- `DATABASE_ADMIN_URL`: direct database-owner connection, used only for migrations.
-- `BETTER_AUTH_SECRET`: generate with `openssl rand -base64 32`; keep it stable.
-- `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`: from a GitHub OAuth App with homepage `http://localhost:8788` and callback `http://localhost:8788/api/auth/callback/github`.
-- `BETTER_AUTH_URL=http://localhost:8788`.
-- `OWNER_GITHUB_ID`: your numeric account ID from `gh api user --jq .id`.
+## Commands
 
-Apply migrations, set a password for the restricted runtime role in Neon's SQL editor, then set `DATABASE_URL` to its pooled connection:
+| Command                   | Purpose                                                         |
+| ------------------------- | --------------------------------------------------------------- |
+| `npm run dev`             | Start the Vite development server at `http://localhost:5173`    |
+| `npm run dev:server`      | Build and serve the app with its API at `http://localhost:8788` |
+| `npm run check`           | Run formatting, lint, type, and unit checks, then build         |
+| `npm run test:e2e`        | Run the Playwright tests against the demo                       |
+| `npm run test:production` | Run the Playwright tests against the production build           |
 
-```sh
-npm run db:migrate
-```
+See [Development](docs/development.md) for every script and test.
 
-```sql
-alter role envharbor_app login password 'YOUR-RANDOM-RUNTIME-PASSWORD';
-```
+## Documentation
 
-```sh
-npm run dev:server
-```
+- [Architecture](docs/architecture.md): structure, encryption, data model, authentication, and the offline reader
+- [Development](docs/development.md): setup, scripts, tests, and configuration files
+- [Deployment](docs/deployment.md): Cloudflare Pages, secrets, continuous deployment, and headers
+- [Releasing](docs/releasing.md): pull requests, CI, Semantic Versioning, and release-please
+- [Changelog](CHANGELOG.md), [Contributing](CONTRIBUTING.md), and [Security](SECURITY.md)
 
-Open `http://localhost:8788`. Save both the account recovery codes and the vault's separate recovery key and encrypted backup. Credentials stay server-side; never prefix them with `VITE_` or use the database-owner role for application traffic.
+## Workflow
 
-## Essential commands
+Branch from `main`, open a pull request with a
+[Conventional Commits](https://www.conventionalcommits.org) title, and use
+**Squash and merge** once the checks pass. Every merge to `main` deploys after
+validation. release-please turns `fix`, `feat`, and breaking changes into a
+release pull request; merging it tags `vX.Y.Z` and publishes the release. See
+[Releasing](docs/releasing.md).
 
-- `npm run check`: formatting, linting, types, application tests, and production build.
-- `npm run test:e2e` and `npm run test:production`: browser and accessibility checks; install Chromium with `npx playwright install chromium`.
-- `npm run test:postgres`: concurrent database checks in a disposable local cluster. Requires PostgreSQL binaries on PATH, or `TEST_DATABASE_URL` pointing to an empty localhost database named `envharbor_test`.
-- `SMOKE_ORIGIN=https://envharbor.pages.dev npm run test:smoke`: verify the release checked out locally against its deployment.
+## License
 
-## Deployment
-
-Use a Cloudflare Pages Direct Upload project. Set production secrets `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `GITHUB_CLIENT_ID`, and `GITHUB_CLIENT_SECRET`. Use the production origin for `BETTER_AUTH_URL` and the OAuth callback `https://envharbor.pages.dev/api/auth/callback/github`.
-
-For GitHub deployment, configure repository variables `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_PAGES_PROJECT`, plus secret `CLOUDFLARE_API_TOKEN` with Pages deployment permissions. Keep migration credentials out of Cloudflare, production secrets out of previews, and `VITE_DEMO_MODE=false` in production.
-
-`npm run build` produces `dist/`; Pages also bundles `functions/` using `wrangler.jsonc`. Keep a downloaded `offline-reader.html` with encrypted backups.
-
-[MIT License](LICENSE) © 2026 gbgabiola.
+[MIT](LICENSE).
