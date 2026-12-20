@@ -1,6 +1,6 @@
 {
   "name": "envharbor",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "private": true,
   "description": "A personal environment-variable vault with browser encryption, GitHub sign-in, and authenticator MFA.",
   "homepage": "https://envharbor.pages.dev",

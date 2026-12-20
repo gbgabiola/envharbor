@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.8.2](https://github.com/gbgabiola/envharbor/compare/v0.8.1...v0.8.2) (2026-12-20)
+
+
+### Bug Fixes
+
+* **backups:** show restore failures and allow retrying ([#36](https://github.com/gbgabiola/envharbor/issues/36)) ([b7ab474](https://github.com/gbgabiola/envharbor/commit/b7ab4741aefeceb91b98a76610561dc2a36e166c))
+* **ui:** improve keyboard access and responsive layouts ([#35](https://github.com/gbgabiola/envharbor/issues/35)) ([b9af3d7](https://github.com/gbgabiola/envharbor/commit/b9af3d7c3e96a99fd1b6f0dad690d5c019508cc9))
+
+
+### Performance Improvements
+
+* **client:** shrink the entry bundle and prefetch lazy routes ([#37](https://github.com/gbgabiola/envharbor/issues/37)) ([4202876](https://github.com/gbgabiola/envharbor/commit/420287666c324b23d1aa222462e09d858446be89))
+
 ## [0.8.1](https://github.com/gbgabiola/envharbor/compare/v0.8.0...v0.8.1) (2026-12-10)
 
 
