@@ -1,5 +1,5 @@
 import { getPreference, setPreference } from '../lib/preference';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Archive, Download, Upload } from 'lucide-react';
 import { Button } from './ui/button';
 import { Dialog } from './ui/dialog';
@@ -32,6 +32,8 @@ export function Backups({
   const [recovery, setRecovery] = useState(false);
   const [confirmRestore, setConfirmRestore] = useState(false);
   const [error, setError] = useState('');
+  const credentialInput = useRef<HTMLInputElement>(null);
+  const refocusCredential = useRef(false);
   async function backup() {
     setBusy(true);
     setError('');
@@ -73,6 +75,9 @@ export function Backups({
       notify('Backup restored securely.');
     } catch {
       setCredential('');
+      // Close the confirmation so the error is visible and the credential can be entered again.
+      refocusCredential.current = true;
+      setConfirmRestore(false);
       setError(
         'Restore failed. Check the credential, backup integrity, and that the destination vault is empty. Nothing was partially imported.',
       );
@@ -178,6 +183,7 @@ export function Backups({
             <label>
               {recovery ? 'Backup recovery key' : 'Backup master passphrase'}
               <input
+                ref={credentialInput}
                 type="password"
                 autoComplete="off"
                 required
@@ -201,10 +207,19 @@ export function Backups({
         title="Restore into this empty vault?"
         description="The entire file will be validated before any data is written. Your current vault passphrase and recovery key will continue to apply."
         open={confirmRestore}
-        onOpenChange={setConfirmRestore}
+        onOpenChange={(open) => {
+          if (!open && !busy) setConfirmRestore(false);
+        }}
+        closeDisabled={busy}
+        onCloseAutoFocus={(event) => {
+          if (!refocusCredential.current) return;
+          refocusCredential.current = false;
+          event.preventDefault();
+          credentialInput.current?.focus();
+        }}
       >
         <div className="dialog-actions">
-          <Button variant="outline" onClick={() => setConfirmRestore(false)}>
+          <Button variant="outline" disabled={busy} onClick={() => setConfirmRestore(false)}>
             Cancel
           </Button>
           <Button disabled={busy} onClick={() => void restore()}>

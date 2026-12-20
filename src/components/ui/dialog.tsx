@@ -11,6 +11,7 @@ export function Dialog({
   drawer = false,
   wide = false,
   closeDisabled = false,
+  onCloseAutoFocus,
 }: {
   title: string;
   description?: string;
@@ -20,12 +21,14 @@ export function Dialog({
   drawer?: boolean;
   wide?: boolean;
   closeDisabled?: boolean;
+  onCloseAutoFocus?: (event: Event) => void;
 }) {
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="dialog-overlay" />
         <DialogPrimitive.Content
+          onCloseAutoFocus={onCloseAutoFocus}
           className={
             drawer
               ? 'dialog-content drawer'
