@@ -20,11 +20,26 @@ test('loads and unlocks the production bundle without eval under the deployed CS
     });
   });
   page.on('pageerror', (error) => errors.push(error.message));
+  let vaultRequested!: () => void;
+  const vaultRequest = new Promise<void>((resolve) => {
+    vaultRequested = resolve;
+  });
   page.on('request', (request) => {
-    if (new URL(request.url()).pathname === '/api/vault') events.push('vault-request');
+    const path = new URL(request.url()).pathname;
+    if (path === '/api/session') events.push('session-request');
+    if (path.startsWith('/assets/vault-application-')) events.push('application-request');
+    if (path === '/api/vault') {
+      events.push('vault-request');
+      vaultRequested();
+    }
   });
   page.on('response', (response) => {
     if (response.url().includes('/assets/vault-application-')) events.push('application-response');
+  });
+  // Hold the application chunk until the vault is requested: loading the data must not wait for it.
+  await page.route('**/assets/vault-application-*', async (route) => {
+    await vaultRequest;
+    await route.continue();
   });
   await page.route('**/api/session', (route) =>
     route.fulfill({
@@ -60,6 +75,7 @@ test('loads and unlocks the production bundle without eval under the deployed CS
   expect(await heading!.evaluate((element) => element.isConnected)).toBe(true);
   expect(events.indexOf('vault-request')).toBeGreaterThanOrEqual(0);
   expect(events.indexOf('vault-request')).toBeLessThan(events.indexOf('application-response'));
+  expect(events.indexOf('application-request')).toBeLessThan(events.indexOf('session-request'));
   expect(page.url()).toContain('/settings');
   await page
     .getByLabel('Master passphrase', { exact: true })
