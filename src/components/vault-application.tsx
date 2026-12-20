@@ -4,7 +4,12 @@ import { BrowserRouter } from 'react-router-dom';
 import { LockKeyhole } from 'lucide-react';
 
 import { VaultAccess } from './vault-access';
-const Console = lazy(() => import('./console').then((module) => ({ default: module.Console })));
+const loadConsole = () => import('./console');
+const Console = lazy(() => loadConsole().then((module) => ({ default: module.Console })));
+// Fetch the console and key derivation code while the passphrase is typed.
+function preloadUnlockedViews() {
+  void Promise.all([loadConsole(), import('../lib/crypto')]).catch(() => {});
+}
 import { Button } from './ui/button';
 import { useAutoLock } from '../hooks/use-auto-lock';
 import { useVaultMemory, vaultMemory } from '../lib/vault-memory';
@@ -33,6 +38,10 @@ function VaultSession({ epoch }: { epoch: number }) {
     const result = await refetch();
     if (result.error) throw result.error;
   }, [refetch]);
+  const unlocking = !!query.data && (!key || !query.data.profile);
+  useEffect(() => {
+    if (unlocking) preloadUnlockedViews();
+  }, [unlocking]);
   if (query.isPending) return <VaultAccess state={null} reload={reload} epoch={epoch} />;
   if (!query.data)
     return (
