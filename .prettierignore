@@ -1,13 +1,4 @@
-node_modules
-dist
-coverage
-test-results
-playwright-report
 package-lock.json
-.local
-.tools
-
-
-public/offline-reader.html
-
-.wrangler
+# Written by release-please.
+CHANGELOG.md
+.release-please-manifest.json
