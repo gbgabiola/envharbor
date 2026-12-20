@@ -28,6 +28,7 @@ test('loads and unlocks the production bundle without eval under the deployed CS
     const path = new URL(request.url()).pathname;
     if (path === '/api/session') events.push('session-request');
     if (path.startsWith('/assets/vault-application-')) events.push('application-request');
+    if (path.startsWith('/assets/console-')) events.push('console-request');
     if (path === '/api/vault') {
       events.push('vault-request');
       vaultRequested();
@@ -77,6 +78,8 @@ test('loads and unlocks the production bundle without eval under the deployed CS
   expect(events.indexOf('vault-request')).toBeLessThan(events.indexOf('application-response'));
   expect(events.indexOf('application-request')).toBeLessThan(events.indexOf('session-request'));
   expect(page.url()).toContain('/settings');
+  // The console is fetched while the unlock screen is shown, not after unlocking.
+  await expect.poll(() => events.includes('console-request')).toBe(true);
   await page
     .getByLabel('Master passphrase', { exact: true })
     .fill('synthetic production passphrase');
