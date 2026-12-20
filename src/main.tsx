@@ -2,8 +2,10 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 
 import { App } from './app';
+import { applyInitialTheme } from './components/theme-provider';
 
 import './styles.css';
+applyInitialTheme();
 async function start() {
   if (import.meta.env.VITE_DEMO_MODE === 'true')
     await import('./lib/demo').then((module) => module.seedDemo());
