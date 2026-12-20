@@ -315,8 +315,9 @@ export function EnvironmentOrganizer({
                   onMove={moveVariable}
                 />
                 <code>{row.key}</code>
-                <span className="organize-masked" aria-label="Value hidden">
-                  ••••••••
+                <span className="organize-masked">
+                  <span aria-hidden="true">••••••••</span>
+                  <span className="sr-only">Value hidden</span>
                 </span>
                 <div className="organize-arrows">
                   <Button

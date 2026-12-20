@@ -141,7 +141,7 @@ form p {
 .dark .button-primary {
   color: #0e251c;
 }
-.button-primary:hover {
+.button-primary:hover:not(:disabled) {
   filter: brightness(0.94);
 }
 .button-outline {
@@ -149,8 +149,8 @@ form p {
   background: var(--surface);
   color: var(--text);
 }
-.button-outline:hover,
-.button-ghost:hover {
+.button-outline:hover:not(:disabled),
+.button-ghost:hover:not(:disabled) {
   background: var(--hover);
 }
 .button-ghost {
@@ -162,6 +162,10 @@ form p {
 }
 .button {
   white-space: nowrap;
+}
+.button:disabled {
+  /* Disabled buttons still receive hover so their explanatory tooltips appear. */
+  cursor: not-allowed;
 }
 .muted {
   color: var(--muted);
@@ -435,6 +439,27 @@ form p {
   border-radius: 50%;
   background: var(--teal);
 }
+.skip-link {
+  position: absolute;
+  top: 0.8rem;
+  left: 0.8rem;
+  z-index: 70;
+  padding: 0.7rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--teal);
+  font-size: 0.875rem;
+  font-weight: 600;
+  box-shadow: var(--shadow);
+  transform: translateY(-200%);
+}
+.skip-link:focus {
+  transform: none;
+}
+.main-content:focus {
+  outline: none;
+}
 .main-content {
   padding: 2.6rem;
   width: 100%;
@@ -486,6 +511,7 @@ form p {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   border-bottom: 1px solid var(--border);
   gap: 0.5rem;
   margin-bottom: 2rem;
@@ -527,6 +553,7 @@ form p {
 }
 .variables-title {
   justify-content: space-between;
+  flex-wrap: wrap;
   padding: 1rem 1.3rem 0.15rem;
 }
 .variables-description {
@@ -1086,9 +1113,6 @@ form p {
   }
   .environment-tabs {
     gap: 1rem;
-  }
-  .environment-bar {
-    flex-wrap: wrap;
   }
   .variables-toolbar {
     padding-inline: 1rem;

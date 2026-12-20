@@ -113,6 +113,55 @@ test('renders a usable desktop and mobile console', async ({ page }) => {
   await page.getByRole('dialog').getByRole('link', { name: 'Settings', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
 });
+test('reflows narrow and tablet layouts and supports keyboard navigation', async ({ page }) => {
+  await unlock(page);
+  for (const width of [320, 820]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    const tabTops = await page
+      .getByRole('tab')
+      .evaluateAll((tabs) => new Set(tabs.map((tab) => tab.getBoundingClientRect().top)).size);
+    expect(tabTops).toBe(1);
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const mismatchedTooltips = await page.locator('button[aria-label]').evaluateAll((buttons) =>
+    buttons
+      .filter((button) => !button.textContent?.trim())
+      .filter((button) => button.getAttribute('title') !== button.getAttribute('aria-label'))
+      .map((button) => button.getAttribute('aria-label')),
+  );
+  expect(mismatchedTooltips).toEqual([]);
+  await page.evaluate(() => {
+    document.body.tabIndex = -1;
+    document.body.focus();
+    document.body.removeAttribute('tabindex');
+  });
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Skip to main content' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('main')).toBeFocused();
+  await expect(page).toHaveURL(/\/$/);
+  const development = page.getByRole('tab', { name: 'Development', exact: true });
+  await development.focus();
+  await page.keyboard.press('ArrowRight');
+  const staging = page.getByRole('tab', { name: 'Staging', exact: true });
+  await expect(staging).toBeFocused();
+  await expect(staging).toHaveAttribute('aria-selected', 'true');
+  await expect(development).toHaveAttribute('tabindex', '-1');
+  await page.keyboard.press('Home');
+  await expect(development).toBeFocused();
+  const actions = page.getByRole('button', { name: 'Environment actions' });
+  await actions.click();
+  await expect(actions).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Rename environment' })).toBeHidden();
+  await expect(actions).toBeFocused();
+  await actions.click();
+  await page.getByRole('heading', { name: 'Environment variables' }).click();
+  await expect(page.getByRole('button', { name: 'Rename environment' })).toBeHidden();
+});
 
 test('compares environments without exposing values and closes across tabs when locked', async ({
   page,
@@ -187,7 +236,7 @@ test('edits compared destinations independently and reviews transfers on mobile'
   await expect(comparison.getByText('demo-only-not-a-real-secret', { exact: true })).toBeVisible();
   await page.screenshot({ path: '.local/comparison-editor-desktop.png', fullPage: true });
   await comparison
-    .getByRole('button', { name: 'Copy API_KEY from Development to Production', exact: true })
+    .getByRole('button', { name: 'Use in Production: copy API_KEY from Development', exact: true })
     .click();
   editor = page.getByRole('dialog', { name: 'Edit API_KEY in Production', exact: true });
   await expect(editor.getByLabel('Value', { exact: true })).toHaveValue(

@@ -7,7 +7,6 @@ import {
   FileKey2,
   GripVertical,
   LockKeyhole,
-  MoreHorizontal,
   Pencil,
   Plus,
   Search,
@@ -19,6 +18,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Button } from './ui/button';
 import { Dialog } from './ui/dialog';
+import { ActionMenu } from './ui/action-menu';
 import { Empty } from './empty';
 import { vaultMemory } from '../lib/vault-memory';
 import { repository, ConflictError } from '../lib/repository';
@@ -65,7 +65,6 @@ export function Variables({
   const [deleting, setDeleting] = useState<Variable | null>(null);
   const [importing, setImporting] = useState(false);
   const [exporting, setExporting] = useState(false);
-  const [more, setMore] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   useEffect(() => {
     let alive = true;
@@ -156,39 +155,18 @@ export function Variables({
             <GripVertical size={16} />
             Organize
           </Button>
-          <div className="relative">
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Environment actions"
-              onClick={() => setMore(!more)}
-            >
-              <MoreHorizontal size={20} />
-            </Button>
-            {more && (
-              <div className="action-menu">
-                <button
-                  onClick={() => {
-                    setMore(false);
-                    onRename();
-                  }}
-                >
-                  <Pencil size={15} />
-                  Rename environment
-                </button>
-                <button
-                  className="danger-text"
-                  onClick={() => {
-                    setMore(false);
-                    onDelete();
-                  }}
-                >
-                  <Trash2 size={15} />
-                  Delete environment
-                </button>
-              </div>
-            )}
-          </div>
+          <ActionMenu
+            label="Environment actions"
+            items={[
+              { label: 'Rename environment', icon: <Pencil size={15} />, onSelect: onRename },
+              {
+                label: 'Delete environment',
+                icon: <Trash2 size={15} />,
+                onSelect: onDelete,
+                danger: true,
+              },
+            ]}
+          />
         </div>
       </div>
       <p className="muted variables-description">
@@ -448,7 +426,14 @@ function VariableRow({
         </div>
       </div>
       <div className={'variable-value ' + (revealed ? 'revealed' : '')}>
-        <code>{revealed ? row.value || '(empty)' : '••••••••••••••••'}</code>
+        {revealed ? (
+          <code>{row.value || '(empty)'}</code>
+        ) : (
+          <>
+            <code aria-hidden="true">••••••••••••••••</code>
+            <span className="sr-only">Value hidden</span>
+          </>
+        )}
       </div>
       <div className="row-actions">
         <Button

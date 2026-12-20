@@ -30,6 +30,7 @@ import { Dialog } from './ui/dialog';
 import { Empty } from './empty';
 import { Variables } from './variables';
 import { EnvironmentOrganizer } from './environment-organizer';
+import { EnvironmentTabs } from './environment-tabs';
 import { ProjectLibrary } from './project-library';
 import { PassphraseSettings } from './passphrase-settings';
 import { ServiceOrganizer } from './service-organizer';
@@ -215,6 +216,7 @@ export function Console({
           size="icon"
           aria-label="Organize projects"
           disabled={state.projects.length < 2}
+          title={state.projects.length < 2 ? 'Add a second project to organize' : undefined}
           onClick={() => {
             setOrganizingProjects([...state.projects]);
             setMobileNav(false);
@@ -240,6 +242,7 @@ export function Console({
                 'project-link ' +
                 (p.id === project?.id && location.pathname === '/' ? 'active' : '')
               }
+              aria-current={p.id === project?.id && location.pathname === '/' ? 'page' : undefined}
               onClick={() => chooseService(p.id)}
             >
               <ChevronDown size={14} />
@@ -255,6 +258,7 @@ export function Console({
                       to="/"
                       key={s.id}
                       className={'service-link ' + (s.id === service?.id ? 'active-service' : '')}
+                      aria-current={s.id === service?.id ? 'true' : undefined}
                       onClick={() => chooseService(p.id, s.id)}
                     >
                       <Layers size={15} />
@@ -290,6 +294,7 @@ export function Console({
             to="/projects"
             onClick={() => setMobileNav(false)}
             className={location.pathname === '/projects' ? 'active' : ''}
+            aria-current={location.pathname === '/projects' ? 'page' : undefined}
           >
             <Folder size={18} />
             Project Library
@@ -297,6 +302,7 @@ export function Console({
           <Link
             to="/backups"
             className={location.pathname === '/backups' ? 'active' : ''}
+            aria-current={location.pathname === '/backups' ? 'page' : undefined}
             onClick={() => setMobileNav(false)}
           >
             <Archive size={18} />
@@ -305,6 +311,7 @@ export function Console({
           <Link
             to="/settings"
             className={location.pathname === '/settings' ? 'active' : ''}
+            aria-current={location.pathname === '/settings' ? 'page' : undefined}
             onClick={() => setMobileNav(false)}
           >
             <Settings size={18} />
@@ -326,6 +333,17 @@ export function Console({
   );
   return (
     <div className="app-shell">
+      <a
+        href="#main-content"
+        className="skip-link"
+        onClick={(event) => {
+          // Move focus without adding a fragment to the router-managed URL.
+          event.preventDefault();
+          document.getElementById('main-content')?.focus();
+        }}
+      >
+        Skip to main content
+      </a>
       <aside
         className="sidebar"
         inert={!!organizing || !!organizingProjects || !!organizingServices}
@@ -389,7 +407,7 @@ export function Console({
             credentials.
           </div>
         )}
-        <main className="main-content">
+        <main id="main-content" className="main-content" tabIndex={-1}>
           {error && (
             <div role="alert" className="error-banner">
               <span>{error}</span>
@@ -573,32 +591,12 @@ export function Console({
                             />
                           )}
                           <div className="environment-bar">
-                            <div
-                              className="environment-tabs"
-                              role="tablist"
-                              aria-label="Environments"
-                            >
-                              {environments.map((e) => (
-                                <button
-                                  role="tab"
-                                  id={'tab-' + e.id}
-                                  aria-controls="variables-panel"
-                                  aria-selected={e.id === environment?.id}
-                                  key={e.id}
-                                  className={e.id === environment?.id ? 'selected' : ''}
-                                  onClick={() => setEnvironmentId(e.id)}
-                                >
-                                  <span
-                                    className={
-                                      e.name.toLowerCase() === 'production'
-                                        ? 'env-dot production'
-                                        : 'env-dot'
-                                    }
-                                  />
-                                  {e.name}
-                                </button>
-                              ))}
-                            </div>
+                            <EnvironmentTabs
+                              environments={environments}
+                              selectedId={environment?.id}
+                              panelId="variables-panel"
+                              onSelect={setEnvironmentId}
+                            />
                             <Button
                               variant="ghost"
                               size="sm"
@@ -720,6 +718,7 @@ export function Console({
                           <Button
                             variant={theme === t ? 'default' : 'outline'}
                             key={t}
+                            aria-pressed={theme === t}
                             onClick={() => setTheme(t)}
                           >
                             {t === 'dark' ? <Moon size={16} /> : <Sun size={16} />}

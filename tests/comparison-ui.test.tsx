@@ -200,7 +200,7 @@ describe('comparison editing safeguards', () => {
     show();
     await screen.findByText('Different value');
     fireEvent.click(
-      screen.getByRole('button', { name: 'Copy API_KEY from Development to Production' }),
+      screen.getByRole('button', { name: 'Use in Production: copy API_KEY from Development' }),
     );
     expect((screen.getByLabelText('Value') as HTMLTextAreaElement).value).toBe(
       'development-secret',
@@ -322,7 +322,9 @@ it('does not offer to save a transfer with an identical destination value and no
   show();
   await screen.findByText('Different value');
   fireEvent.click(screen.getByLabelText('Show differences only'));
-  fireEvent.click(screen.getByRole('button', { name: 'Copy SAME from Development to Production' }));
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Use in Production: copy SAME from Development' }),
+  );
   expect(
     (screen.getByRole('button', { name: 'Review copy to Production' }) as HTMLButtonElement)
       .disabled,
