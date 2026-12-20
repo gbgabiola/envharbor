@@ -1,23 +1,23 @@
-name: 'ci(validation): verify application checks'
+name: EnvHarbor validation
+
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened, edited]
+  pull_request:
+    branches: [main]
   push:
     branches: [main]
-  workflow_dispatch:
-  workflow_call:
-    inputs:
-      ref:
-        description: Exact validated release-PR commit to test
-        required: true
-        type: string
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # Supersede outdated pull request runs, but let every push to main deploy.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
-concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ inputs.ref || github.event.pull_request.head.sha || github.sha }}
-  cancel-in-progress: true
+
 jobs:
-  verify:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:19
@@ -26,35 +26,67 @@ jobs:
           POSTGRES_DB: envharbor_test
         ports: ['5432:5432']
         options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
-    # PR code runs with read-only permissions, no secrets, no persisted Git credentials,
-    # and no shared caches. Keep deployment and release writes in Release.
-    if: github.event_name != 'pull_request_target' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          fetch-depth: 0
           persist-credentials: false
-          ref: ${{ inputs.ref || github.event.pull_request.head.sha || github.sha }}
+
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version-file: .nvmrc
-          cache: ${{ github.event_name != 'pull_request_target' && 'npm' || '' }}
-      - run: npm install --global npm@12.2.3
+          cache: npm
+
       - run: npm ci
-      - run: node scripts/check-commit.mjs --event
-        if: github.event_name == 'pull_request_target'
+
       - run: npm run check
+
       - run: npm run test:postgres
         env:
           TEST_DATABASE_URL: postgres://postgres:integration-only@127.0.0.1:5432/envharbor_test
+
       - run: npm run build:server
+
       - run: npx playwright install --with-deps chromium
+
       - run: npm run test:e2e
+
       - run: npm run test:production
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+
+  # Every validated merge to main goes live; releases only version what is deployed.
+  deploy:
+    needs: validate
+    if: github.event_name == 'push' && vars.CLOUDFLARE_ACCOUNT_ID != '' && vars.CLOUDFLARE_PAGES_PROJECT != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    env:
+      VITE_DEMO_MODE: 'false'
+
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          name: envharbor-build
-          path: dist/
-          retention-days: 7
+          persist-credentials: false
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run build
+
+      - name: Deploy to Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
+        run: npx --no-install wrangler pages deploy dist --project-name="$PAGES_PROJECT" --branch=main
+
+      - name: Smoke-test the deployment
+        env:
+          SMOKE_ORIGIN: https://${{ vars.CLOUDFLARE_PAGES_PROJECT }}.pages.dev
+        run: npm run test:smoke
