@@ -2,13 +2,18 @@
   "name": "envharbor",
   "version": "0.8.1",
   "private": true,
+  "description": "A personal environment-variable vault with browser encryption, GitHub sign-in, and authenticator MFA.",
+  "homepage": "https://envharbor.pages.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gbgabiola/envharbor.git"
+  },
+  "bugs": "https://github.com/gbgabiola/envharbor/issues",
   "license": "MIT",
   "type": "module",
   "engines": {
-    "node": "26.13.1",
-    "npm": "12.2.3"
+    "node": "26.x"
   },
-  "packageManager": "npm@12.2.3",
   "scripts": {
     "predev": "node scripts/build-reader.mjs public/offline-reader.html",
     "dev": "vite --host 0.0.0.0",
@@ -16,7 +21,6 @@
     "preview": "vite preview --host 0.0.0.0",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:db": "vitest run tests/database.test.ts",
     "test:e2e": "playwright test",
     "test:production": "playwright test --config playwright.production.config.ts",
     "lint": "eslint .",
@@ -24,7 +28,6 @@
     "format:check": "prettier --check .",
     "typecheck": "tsc -b",
     "check": "npm run format:check && npm run lint && npm run typecheck && npm test && npm run build",
-    "pr:check": "node scripts/check-commit.mjs --event",
     "db:migrate": "node --env-file=.env.local scripts/migrate-db.mjs",
     "dev:server": "npm run build && wrangler pages dev dist --port 8788",
     "build:server": "wrangler pages functions build functions --outdir=.local/functions --compatibility-flags=nodejs_compat --minify",

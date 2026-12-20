@@ -4,15 +4,7 @@ import globals from 'globals';
 import hooks from 'eslint-plugin-react-hooks';
 export default tseslint.config(
   {
-    ignores: [
-      'dist/**',
-      'coverage/**',
-      'test-results/**',
-      'playwright-report/**',
-      '.local/**',
-      '.tools/**',
-      '.wrangler/**',
-    ],
+    ignores: ['dist/**', 'test-results/**', 'playwright-report/**', '.local/**', '.wrangler/**'],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,

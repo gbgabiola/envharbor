@@ -1,24 +1,23 @@
 node_modules/
-dist/
-# Local configuration and secrets
-.env
-.env.local
-.env.*
+.env*
 !.env.example
-.tools/
+*.log
+*.tsbuildinfo
+
+# Browser test output
+/playwright-report/
+/test-results/
+
+# Build output
+dist/
 .local/
-coverage/
-playwright-report/
-test-results/
+.tools/
+.wrangler/
+public/offline-reader.html
+
+# Encrypted backups exported while testing
 *.envharbor
 *.backup.json
 
-
-*.tsbuildinfo
-
-public/offline-reader.html
-
 # Keep schema migrations even when global rules ignore SQL files.
 !database/migrations/*.sql
-
-.wrangler/
