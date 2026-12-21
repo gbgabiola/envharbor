@@ -72,6 +72,9 @@ export const environmentSchema = z
 export type Project = z.infer<typeof projectSchema>;
 export type Service = z.infer<typeof serviceSchema>;
 export type Environment = z.infer<typeof environmentSchema>;
+/** Production environments get extra visual warnings before their values change. */
+export const isProduction = (environment: Pick<Environment, 'name'>) =>
+  environment.name.toLowerCase() === 'production';
 export interface VaultState {
   profile: Profile | null;
   vaultRevision: number;

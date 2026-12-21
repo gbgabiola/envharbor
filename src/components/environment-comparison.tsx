@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { decryptVariables, encryptVariables } from '../lib/crypto';
 import { compareVariables, type ComparisonRow } from '../lib/comparison';
 import { useVaultMemory, vaultMemory } from '../lib/vault-memory';
-import { variableSchema, type Environment, type Variable } from '../lib/models';
+import { isProduction, variableSchema, type Environment, type Variable } from '../lib/models';
 import { repository, ConflictError } from '../lib/repository';
 import { Dialog } from './ui/dialog';
 import { Button } from './ui/button';
@@ -515,11 +515,7 @@ export function EnvironmentComparison({
             if (!open && !busy) setConfirmTransfer(false);
           }}
         >
-          <p
-            className={
-              draft.environment.name.toLowerCase() === 'production' ? 'comparison-production' : ''
-            }
-          >
+          <p className={isProduction(draft.environment) ? 'comparison-production' : ''}>
             Destination: <strong>{draft.environment.name}</strong>
           </p>
           <div className="dialog-actions">

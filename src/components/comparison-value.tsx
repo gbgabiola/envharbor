@@ -1,6 +1,6 @@
 import { Copy, Eye, EyeOff, Pencil } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import type { Environment, Variable } from '../lib/models';
+import { isProduction, type Environment, type Variable } from '../lib/models';
 import { Button } from './ui/button';
 
 export function ComparisonValue({
@@ -38,7 +38,7 @@ export function ComparisonValue({
       <strong
         className={
           'comparison-mobile-environment ' +
-          (environment.name.toLowerCase() === 'production' ? 'comparison-production' : '')
+          (isProduction(environment) ? 'comparison-production' : '')
         }
       >
         {environment.name}

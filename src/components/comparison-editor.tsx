@@ -1,4 +1,4 @@
-import type { Environment, Variable } from '../lib/models';
+import { isProduction, type Environment, type Variable } from '../lib/models';
 import { Dialog } from './ui/dialog';
 import { Button } from './ui/button';
 export interface ComparisonDraft {
@@ -31,7 +31,7 @@ export function ComparisonEditor({
   onSave: () => void;
   onReload: () => void;
 }) {
-  const production = draft.environment.name.toLowerCase() === 'production';
+  const production = isProduction(draft.environment);
   return (
     <Dialog
       title={

@@ -31,7 +31,7 @@ import {
   writeVariableSort,
   type VariableSort,
 } from '../lib/ordering';
-import { variableSchema, type Variable, type Environment } from '../lib/models';
+import { isProduction, variableSchema, type Variable, type Environment } from '../lib/models';
 
 export function Variables({
   environment,
@@ -173,7 +173,7 @@ export function Variables({
         Manage the configuration for <strong>{environment.name}</strong>. Values are hidden by
         default.
       </p>
-      {environment.name.toLowerCase() === 'production' && (
+      {isProduction(environment) && (
         <div className="production-notice">
           <ShieldCheck size={16} />
           Production environment · double-check changes before saving.

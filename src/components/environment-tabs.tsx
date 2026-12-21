@@ -1,5 +1,5 @@
 import type { KeyboardEvent } from 'react';
-import type { Environment } from '../lib/models';
+import { isProduction, type Environment } from '../lib/models';
 export function EnvironmentTabs({
   environments,
   selectedId,
@@ -50,11 +50,7 @@ export function EnvironmentTabs({
           className={environment.id === selectedId ? 'selected' : ''}
           onClick={() => onSelect(environment.id)}
         >
-          <span
-            className={
-              environment.name.toLowerCase() === 'production' ? 'env-dot production' : 'env-dot'
-            }
-          />
+          <span className={isProduction(environment) ? 'env-dot production' : 'env-dot'} />
           {environment.name}
         </button>
       ))}

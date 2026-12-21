@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, GripVertical } from 'lucide-react';
-import type { Environment, Variable } from '../lib/models';
+import { isProduction, type Environment, type Variable } from '../lib/models';
 import { decryptVariables, encryptVariables } from '../lib/crypto';
 import { ConflictError, repository } from '../lib/repository';
 import {
@@ -262,9 +262,7 @@ export function EnvironmentOrganizer({
                 disabled={disabled}
                 onMove={moveEnvironment}
               />
-              <span
-                className={environment.name.toLowerCase() === 'production' ? 'danger-text' : ''}
-              >
+              <span className={isProduction(environment) ? 'danger-text' : ''}>
                 {environment.name}
               </span>
             </div>
