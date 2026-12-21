@@ -11,7 +11,7 @@ Postgres, so the server never sees a passphrase, a key, or a variable value.
 | ---------------------- | --------------------------------------------------------------------------------- |
 | `src/components/`      | Screens and dialogs; `ui/` holds the shared UI primitives                         |
 | `src/lib/`             | Encryption, backups, data models, the API client, ordering, and helpers           |
-| `src/hooks/`           | The idle auto-lock                                                                |
+| `src/hooks/`           | The idle auto-lock and the unsaved-changes leave warning                          |
 | `src/reader/`          | The standalone offline backup reader                                              |
 | `functions/api/`       | The Cloudflare Pages Function that serves every `/api/*` request                  |
 | `server/`              | Authentication, request handling, and vault operations for that function          |

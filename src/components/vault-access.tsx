@@ -193,13 +193,11 @@ export function VaultAccess({
                 ? 'Loading vault…'
                 : busy
                   ? 'Working securely…'
-                  : !state
-                    ? 'Welcome to your harbor.'
-                    : state.profile
-                      ? recovering
-                        ? 'Recover and unlock'
-                        : 'Unlock vault'
-                      : 'Create vault'}
+                  : state.profile
+                    ? recovering
+                      ? 'Recover and unlock'
+                      : 'Unlock vault'
+                    : 'Create vault'}
             </Button>
             {(!state || state.profile) && (
               <Button

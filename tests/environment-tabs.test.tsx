@@ -48,3 +48,16 @@ it('moves selection and focus with arrow, Home, and End keys', () => {
   expect(selected()).toBe('Development');
   expect(tab('Development').getAttribute('aria-selected')).toBe('true');
 });
+it('marks production environments whatever their capitalization', () => {
+  const named = (name: string) => ({ ...environments[0], id: name, name });
+  render(
+    <EnvironmentTabs
+      environments={[named('production'), named('Staging')]}
+      selectedId="production"
+      panelId="panel"
+      onSelect={() => {}}
+    />,
+  );
+  expect(tab('production').querySelector('.env-dot.production')).not.toBeNull();
+  expect(tab('Staging').querySelector('.env-dot.production')).toBeNull();
+});

@@ -12,5 +12,5 @@
     "resolveJsonModule": true,
     "types": ["vite/client", "vitest/globals"]
   },
-  "include": ["src", "tests", "vite.config.ts", "playwright.config.ts", "server", "functions"]
+  "include": ["src", "tests", "server", "functions", "*.config.ts"]
 }

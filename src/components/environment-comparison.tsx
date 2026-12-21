@@ -2,12 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { decryptVariables, encryptVariables } from '../lib/crypto';
 import { compareVariables, type ComparisonRow } from '../lib/comparison';
 import { useVaultMemory, vaultMemory } from '../lib/vault-memory';
-import { variableSchema, type Environment, type Variable } from '../lib/models';
+import { isProduction, variableSchema, type Environment, type Variable } from '../lib/models';
 import { repository, ConflictError } from '../lib/repository';
 import { Dialog } from './ui/dialog';
 import { Button } from './ui/button';
+import { Pagination } from './ui/pagination';
 import { ComparisonValue } from './comparison-value';
 import { ComparisonEditor, draftChanged, type ComparisonDraft } from './comparison-editor';
+import { useUnsavedChangesWarning } from '../hooks/use-unsaved-changes-warning';
 
 export function EnvironmentComparison({
   environments,
@@ -69,15 +71,7 @@ export function EnvironmentComparison({
       setNotice('');
     }
   }, [unlocked]);
-  useEffect(() => {
-    if (!dirty || !unlocked) return;
-    const warn = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = '';
-    };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty, unlocked]);
+  useUnsavedChangesWarning(dirty && unlocked);
   useEffect(() => {
     let active = true;
     setResult(null);
@@ -438,29 +432,14 @@ export function EnvironmentComparison({
                       ))}
                     </tbody>
                   </table>
-                  {pageCount > 1 && (
-                    <nav className="comparison-pagination" aria-label="Comparison pages">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={pageIndex === 0 || busy}
-                        onClick={() => changeView(() => setPage(pageIndex - 1))}
-                      >
-                        Previous
-                      </Button>
-                      <span>
-                        Page {pageIndex + 1} of {pageCount}
-                      </span>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={pageIndex + 1 === pageCount || busy}
-                        onClick={() => changeView(() => setPage(pageIndex + 1))}
-                      >
-                        Next
-                      </Button>
-                    </nav>
-                  )}
+                  <Pagination
+                    label="Comparison pages"
+                    pageIndex={pageIndex}
+                    pageCount={pageCount}
+                    disabled={busy}
+                    size="sm"
+                    onPageChange={(next) => changeView(() => setPage(next))}
+                  />
                 </div>
               )}
             </>
@@ -515,11 +494,7 @@ export function EnvironmentComparison({
             if (!open && !busy) setConfirmTransfer(false);
           }}
         >
-          <p
-            className={
-              draft.environment.name.toLowerCase() === 'production' ? 'comparison-production' : ''
-            }
-          >
+          <p className={isProduction(draft.environment) ? 'comparison-production' : ''}>
             Destination: <strong>{draft.environment.name}</strong>
           </p>
           <div className="dialog-actions">

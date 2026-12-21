@@ -50,7 +50,9 @@ runs after `validate` passes:
    five seconds apart, while the deployment propagates. They confirm that the
    site serves this commit's version and build.
 
-Deployments run one at a time, in push order. When release-please publishes a
+Deployments run one at a time and never cancel a running one. If several merges
+land while one runs, GitHub keeps only the newest waiting run, which deploys
+every change merged before it. When release-please publishes a
 release, the Release workflow attaches the matching `offline-reader.html` to
 it; the release commit itself deploys like any other merge.
 

@@ -207,6 +207,7 @@ form p {
   position: sticky;
   top: 0;
   height: 100dvh;
+  overflow-y: auto;
 }
 .brand {
   display: flex;
@@ -284,6 +285,7 @@ form p {
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
+  flex-shrink: 0;
   overflow-y: auto;
 }
 .project-link {
@@ -1202,13 +1204,6 @@ form p {
   }
 }
 
-.sidebar {
-  overflow-y: auto;
-}
-.project-nav {
-  flex-shrink: 0;
-}
-
 .comparison-panel {
   display: grid;
   gap: 1rem;
@@ -1446,6 +1441,8 @@ form p {
   padding: 0.4rem;
   box-shadow: var(--shadow);
   z-index: 20;
+  max-height: min(320px, 45dvh);
+  overflow-y: auto;
 }
 .order-move-menu .button {
   justify-content: flex-start;
@@ -1474,9 +1471,6 @@ form p {
   .order-move-menu .button {
     min-height: 44px;
   }
-}
-
-@media (max-width: 700px) {
   .order-handle,
   .organize-arrows .button {
     min-width: 44px;
@@ -1486,10 +1480,6 @@ form p {
 
 .environment-organizer .page-heading {
   margin-bottom: 0;
-}
-.order-move-menu {
-  max-height: min(320px, 45dvh);
-  overflow-y: auto;
 }
 .order-move-menu-label {
   padding: 0.4rem 0.6rem;
