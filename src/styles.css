@@ -1,4 +1,5 @@
-@import 'tailwindcss';
+/* Generate utilities only from class names in src/, not from tests or docs. */
+@import 'tailwindcss' source('.');
 @custom-variant dark (&:where(.dark, .dark *));
 :root {
   font-family:
