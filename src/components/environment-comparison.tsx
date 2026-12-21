@@ -6,6 +6,7 @@ import { isProduction, variableSchema, type Environment, type Variable } from '.
 import { repository, ConflictError } from '../lib/repository';
 import { Dialog } from './ui/dialog';
 import { Button } from './ui/button';
+import { Pagination } from './ui/pagination';
 import { ComparisonValue } from './comparison-value';
 import { ComparisonEditor, draftChanged, type ComparisonDraft } from './comparison-editor';
 import { useUnsavedChangesWarning } from '../hooks/use-unsaved-changes-warning';
@@ -431,29 +432,14 @@ export function EnvironmentComparison({
                       ))}
                     </tbody>
                   </table>
-                  {pageCount > 1 && (
-                    <nav className="comparison-pagination" aria-label="Comparison pages">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={pageIndex === 0 || busy}
-                        onClick={() => changeView(() => setPage(pageIndex - 1))}
-                      >
-                        Previous
-                      </Button>
-                      <span>
-                        Page {pageIndex + 1} of {pageCount}
-                      </span>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={pageIndex + 1 === pageCount || busy}
-                        onClick={() => changeView(() => setPage(pageIndex + 1))}
-                      >
-                        Next
-                      </Button>
-                    </nav>
-                  )}
+                  <Pagination
+                    label="Comparison pages"
+                    pageIndex={pageIndex}
+                    pageCount={pageCount}
+                    disabled={busy}
+                    size="sm"
+                    onPageChange={(next) => changeView(() => setPage(next))}
+                  />
                 </div>
               )}
             </>

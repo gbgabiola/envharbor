@@ -12,6 +12,7 @@ import {
 } from '../lib/ordering';
 import { useVaultMemory, vaultMemory } from '../lib/vault-memory';
 import { Button } from './ui/button';
+import { Pagination } from './ui/pagination';
 import { Dialog } from './ui/dialog';
 import { ReorderHandle } from './reorder-handle';
 import { useUnsavedChangesWarning } from '../hooks/use-unsaved-changes-warning';
@@ -335,27 +336,13 @@ export function EnvironmentOrganizer({
           })}
         </div>
       )}
-      {pageCount > 1 && (
-        <nav className="comparison-pagination" aria-label="Variable order pages">
-          <Button
-            variant="outline"
-            disabled={busy || pageIndex === 0}
-            onClick={() => setPage(pageIndex - 1)}
-          >
-            Previous
-          </Button>
-          <span>
-            Page {pageIndex + 1} of {pageCount}
-          </span>
-          <Button
-            variant="outline"
-            disabled={busy || pageIndex + 1 === pageCount}
-            onClick={() => setPage(pageIndex + 1)}
-          >
-            Next
-          </Button>
-        </nav>
-      )}
+      <Pagination
+        label="Variable order pages"
+        pageIndex={pageIndex}
+        pageCount={pageCount}
+        disabled={busy}
+        onPageChange={setPage}
+      />
       <div className="organize-footer">
         <p role="status" aria-live="polite">
           {message || (dirty ? 'Unsaved order changes' : 'No order changes')}
