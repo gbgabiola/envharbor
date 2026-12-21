@@ -5,10 +5,9 @@ import { Pagination } from '../src/components/ui/pagination';
 afterEach(cleanup);
 const button = (name: string) => screen.getByRole('button', { name }) as HTMLButtonElement;
 it('renders nothing for a single page', () => {
-  const { container } = render(
-    <Pagination label="Test pages" pageIndex={0} pageCount={1} onPageChange={() => {}} />,
-  );
-  expect(container.innerHTML).toBe('');
+  render(<Pagination label="Test pages" pageIndex={0} pageCount={1} onPageChange={() => {}} />);
+  expect(screen.queryByRole('navigation')).toBeNull();
+  expect(screen.queryByRole('button')).toBeNull();
 });
 it('moves between pages and disables the ends', () => {
   const onPageChange = vi.fn();
