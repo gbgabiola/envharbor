@@ -8,6 +8,7 @@ import { Dialog } from './ui/dialog';
 import { Button } from './ui/button';
 import { ComparisonValue } from './comparison-value';
 import { ComparisonEditor, draftChanged, type ComparisonDraft } from './comparison-editor';
+import { useUnsavedChangesWarning } from '../hooks/use-unsaved-changes-warning';
 
 export function EnvironmentComparison({
   environments,
@@ -69,15 +70,7 @@ export function EnvironmentComparison({
       setNotice('');
     }
   }, [unlocked]);
-  useEffect(() => {
-    if (!dirty || !unlocked) return;
-    const warn = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = '';
-    };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty, unlocked]);
+  useUnsavedChangesWarning(dirty && unlocked);
   useEffect(() => {
     let active = true;
     setResult(null);

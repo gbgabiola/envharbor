@@ -6,6 +6,7 @@ import { useVaultMemory, vaultMemory } from '../lib/vault-memory';
 import { Button } from './ui/button';
 import { Dialog } from './ui/dialog';
 import { ReorderHandle } from './reorder-handle';
+import { useUnsavedChangesWarning } from '../hooks/use-unsaved-changes-warning';
 export interface OrganizerSession {
   vaultKey: CryptoKey;
   epoch: number;
@@ -66,15 +67,7 @@ export function MetadataOrganizer({
       setError('');
     }
   }, [unlocked]);
-  useEffect(() => {
-    if (!dirty || !unlocked) return;
-    const warn = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = '';
-    };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty, unlocked]);
+  useUnsavedChangesWarning(dirty && unlocked);
   useEffect(() => {
     if (focus.current) {
       root.current
